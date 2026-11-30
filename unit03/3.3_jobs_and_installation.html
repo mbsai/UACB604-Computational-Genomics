@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.3 Jobs and Software</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<link rel="stylesheet" href="../assets/css/course.css">
+<style>
+  .perm { display: grid; grid-template-columns: 7em repeat(3, 3.2em); gap: 0.3em; align-items: center; justify-content: center; font-size: 0.6em; }
+  .perm button { font-family: var(--r-code-font); font-size: 1.1em; padding: 0.3em 0; border-radius: 8px; border: 2px solid var(--line); background: #fff; color: #b5bccb; cursor: pointer; }
+  .perm button.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .perm .h { text-align: center; color: var(--muted); font-weight: 700; }
+  .permout { font-family: var(--r-code-font); font-size: 0.62em; text-align: center; line-height: 1.7; }
+  .permout b { color: var(--accent); }
+  .ec { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em; font-size: 0.55em; }
+  .ec button { font-family: var(--r-code-font); }
+  .ecrow { font-family: var(--r-code-font); font-size: 0.55em; padding: 0.3em 0.6em; border-radius: 8px; background: var(--panel); margin: 0.25em 0; }
+  .ecrow .ran { color: #1f7a45; font-weight: 700; } .ecrow .skip { color: #b5bccb; text-decoration: line-through; }
+  .dag-wrap { position: relative; }
+  .dag-btns { display: flex; flex-wrap: wrap; gap: 0.3em; justify-content: center; font-size: 0.62em; margin-top: 0.3em; }
+  .dag-btns button { font-family: var(--r-code-font); border: 2px solid var(--accent); background: #fff; color: var(--accent); border-radius: 99px; padding: 0.25em 0.8em; cursor: pointer; }
+  .dag-btns button.done { background: #e3f6ea; border-color: var(--good); color: #1f7a45; cursor: default; }
+  .dag-btns button.bad { animation: shake 0.3s; border-color: var(--bad); color: var(--bad); }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .pathlist { font-family: var(--r-code-font); font-size: 0.58em; }
+  .pathlist div { padding: 0.3em 0.6em; border-radius: 8px; margin: 0.2em 0; border: 1px solid var(--line); background: #fff; }
+  .pathlist div.first { border-color: var(--accent); background: #f1eefe; font-weight: 700; }
+  .pathlist div.miss { color: #b5bccb; }
+  .c-card { font-size: 0.95em; min-height: 2.6em; }
+  .c-opts button { font-family: var(--r-code-font); font-size: 0.8em; }
+  .small .tbl, .small table.tbl { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1 · Title -->
+<section class="title-slide">
+  <div class="course">UACB-604 · Computational Genomics · Lecture 3.3</div>
+  <h1>Running jobs and<br>installing software</h1>
+  <div class="dna-strip" id="title-dna"></div>
+  <p class="muted small">processes · permissions · scripts · exit codes · parallel speed-up · conda, apt, PATH</p>
+  <aside class="notes">45–50 min. From typing commands to running real tools. Maths: binary and octal (permissions), Boolean logic (exit codes), Amdahl's law, dependency graphs and topological order.</aside>
+</section>
+
+<!-- 2 · Warm-up -->
+<section data-results="board">
+  <div class="kicker">Warm-up <span class="badge game">quiz</span></div>
+  <h2>Eight times the cores, eight times faster?</h2>
+  <div class="cols">
+    <div class="small">
+      <p style="margin-top:0">An assembly job takes <b>10 hours</b> on 1 core. <b>90 %</b> of the work can be split across cores; the other 10 % (reading input, writing output) cannot.</p>
+      <p>You run it on a server with <b>8 cores</b>.</p>
+    </div>
+    <div class="panel" id="warm"></div>
+  </div>
+  <aside class="notes">3 min. 1 h is serial, 9 h shares out over 8 cores = 1.125 h; total 2.1 h, a speed-up of 4.7×, not 8×. We return to this on slide 10 (Amdahl's law).</aside>
+</section>
+
+<!-- 3 · Processes -->
+<section>
+  <div class="kicker">Programs that are running <span class="badge bio">practice</span></div>
+  <h2>A running program is a process</h2>
+  <div class="cols">
+    <div class="small">
+      <p style="margin-top:0">Each process has a number, its <b>PID</b>. The operating system shares the CPU cores between processes.</p>
+      <pre class="file" style="font-size:0.75em">$ ps -u student
+  PID TTY      TIME     CMD
+ 4120 pts/0    00:00:00 bash
+ 4877 pts/0    01:42:10 spades.py
+$ top            <span class="m"># live view: CPU and memory per process</span>
+$ kill 4877      <span class="m"># ask process 4877 to stop</span></pre>
+      <table class="tbl"><tr><th>Keys / command</th><th>Effect</th></tr>
+        <tr><td class="mono">Ctrl+C</td><td>stop the job in front</td></tr>
+        <tr><td class="mono">Ctrl+Z</td><td>pause it</td></tr>
+        <tr><td class="mono">bg / fg</td><td>continue it in the background / bring it back</td></tr>
+        <tr><td class="mono">command &amp;</td><td>start it in the background</td></tr>
+        <tr><td class="mono">jobs</td><td>list this shell's jobs</td></tr></table>
+    </div>
+    <div>
+      <svg viewBox="0 0 520 330" width="100%">
+        <defs><marker id="sm" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+        <g font-family="Inter, sans-serif" font-size="15" text-anchor="middle">
+          <rect x="175" y="20" width="170" height="54" rx="27" fill="#e3dcff" stroke="#6b4fd8" stroke-width="2"/><text x="260" y="52" font-weight="700">foreground</text>
+          <rect x="20" y="200" width="170" height="54" rx="27" fill="#fff4d6" stroke="#e0a100" stroke-width="2"/><text x="105" y="232" font-weight="700">stopped</text>
+          <rect x="330" y="200" width="170" height="54" rx="27" fill="#e3f6ea" stroke="#2e9e5b" stroke-width="2"/><text x="415" y="232" font-weight="700">background</text>
+          <rect x="190" y="280" width="140" height="44" rx="22" fill="#ffe4e1" stroke="#d0453f" stroke-width="2"/><text x="260" y="307" font-weight="700">ended</text>
+          <path d="M190,62 Q110,110 100,198" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#sm)"/><text x="105" y="120" font-size="13">Ctrl+Z</text>
+          <path d="M190,226 Q260,190 328,226" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#sm)"/><text x="260" y="190" font-size="13">bg</text>
+          <path d="M420,198 Q410,110 345,62" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#sm)"/><text x="420" y="120" font-size="13">fg</text>
+          <path d="M260,76 L260,276" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#sm)"/><text x="300" y="170" font-size="13">Ctrl+C / done</text>
+          <path d="M415,256 Q380,290 332,300" fill="none" stroke="#5b6475" stroke-width="2.5" marker-end="url(#sm)"/><text x="405" y="296" font-size="13">kill / done</text>
+        </g>
+      </svg>
+      <p class="tiny" style="text-align:center;margin:0">A state diagram: nodes are states, arrows are the events that move a process between them.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Assemblers and aligners run for hours: you start them in the background and keep working. The ps/top output is illustrative. A state diagram is another directed graph (like KEGG in 1.5).</aside>
+</section>
+
+<!-- 4 · Long jobs -->
+<section>
+  <div class="kicker">Jobs that outlive you <span class="badge bio">practice</span></div>
+  <h2>Keep a long job running after you log out</h2>
+  <div class="cols small">
+    <div class="panel">
+      <h3>The problem</h3>
+      <p>When you close the connection to a server, every process started from that window receives a <b>hang-up</b> signal and normally stops. A 20-hour assembly would die at hour 3 because your Wi-Fi blinked.</p>
+    </div>
+    <div class="panel">
+      <h3>Three solutions</h3>
+      <table class="tbl"><tr><th>Tool</th><th>Idea</th></tr>
+        <tr><td class="mono">nohup cmd &gt; log.txt 2&gt;&amp;1 &amp;</td><td>ignore the hang-up; output goes to a file</td></tr>
+        <tr><td class="mono">tmux</td><td>a terminal that keeps running on the server; reconnect with <code>tmux attach</code></td></tr>
+        <tr><td class="mono">sbatch job.sh</td><td>submit to a <b>job scheduler</b> (SLURM) that runs it when cores are free (Unit 4)</td></tr></table>
+    </div>
+  </div>
+  <p class="small" style="text-align:center"><code>2&gt;&amp;1</code> sends error messages (stream 2) to the same place as normal output (stream 1): one log file for everything.</p>
+  <aside class="notes">2 min. Recommend tmux for interactive work and SLURM on shared servers. The notebook starts a background job with nohup and checks on it.</aside>
+</section>
+
+<!-- 5 · Permissions -->
+<section>
+  <div class="kicker">Permissions <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>Nine yes/no switches = one octal number</h2>
+  <div class="cols">
+    <div>
+      <div class="perm" id="perm"></div>
+      <div class="permout" id="perm-out"></div>
+    </div>
+    <div class="small">
+      <p style="margin-top:0">Every file has three permission groups: <b>u</b>ser (owner), <b>g</b>roup, <b>o</b>thers. Each has three bits: <b>r</b>ead = 4, <b>w</b>rite = 2, e<b>x</b>ecute = 1.</p>
+      <p>Three bits make one <b>octal</b> digit 0–7 (base 8, since \(2^3 = 8\)): r-x = 4 + 0 + 1 = <b>5</b>.</p>
+      <table class="tbl"><tr><th>Mode</th><th>Typical use</th></tr>
+        <tr><td class="mono">644 rw-r--r--</td><td>data files: you edit, others read</td></tr>
+        <tr><td class="mono">755 rwxr-xr-x</td><td>scripts and programs everyone may run</td></tr>
+        <tr><td class="mono">700 rwx------</td><td>private: only you</td></tr>
+        <tr><td class="mono">444 r--r--r--</td><td>raw data: nobody can overwrite it (Lecture 2.5)</td></tr></table>
+      <p><code>chmod 755 run.sh</code> or <code>chmod u+x run.sh</code></p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Click switches; the binary, octal and symbolic forms update together. 9 bits give 2^9 = 512 possible modes. Primer §41. The leading character in ls -l is the type: - file, d directory.</aside>
+</section>
+
+<!-- 6 · Permission game -->
+<section data-results="board">
+  <div class="kicker">Game: decode the permissions <span class="badge game">game</span></div>
+  <h2>Who may do what?</h2>
+  <div id="perm-game" class="panel" style="max-width:1050px;margin:0 auto"></div>
+  <aside class="notes">4 min. Six cards.</aside>
+</section>
+
+<!-- 7 · Scripts -->
+<section>
+  <div class="kicker">Scripts <span class="badge bio">practice</span></div>
+  <h2>A script is a recipe of commands in a file</h2>
+  <div class="cols">
+    <pre class="file" style="font-size:0.58em"><span class="m">#!/bin/bash</span>
+<span class="m"># count_reads.sh: how many reads are in a FASTQ file?</span>
+<span class="m"># usage: ./count_reads.sh file.fastq</span>
+
+lines=$(wc -l &lt; $1)
+echo "$1 has $((lines / 4)) reads"</pre>
+    <div class="small">
+      <table class="tbl"><tr><th>Line</th><th>Meaning</th></tr>
+        <tr><td class="mono">#!/bin/bash</td><td>"shebang": run me with bash</td></tr>
+        <tr><td class="mono"># …</td><td>comment, for humans</td></tr>
+        <tr><td class="mono">$1</td><td>the first argument given to the script</td></tr>
+        <tr><td class="mono">lines=$(…)</td><td>store a command's output in a variable</td></tr>
+        <tr><td class="mono">$((lines / 4))</td><td>whole-number arithmetic</td></tr></table>
+      <p>Run it on every file with a <b>loop</b>:</p>
+      <pre class="file" style="font-size:0.85em">for f in data/reads/*.fastq; do ./count_reads.sh $f; done</pre>
+      <p>Scripts are <b>reproducible</b>: the file records exactly what was done.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. No spaces around = in lines=…. $((…)) is integer arithmetic (6,758 reads, not 6,758.0). The next slide makes them run this exact script.</aside>
+</section>
+
+<!-- 8 · Missions -->
+<section data-results="board">
+  <div class="kicker">Game: seven missions <span class="badge game">game</span></div>
+  <h2>Make the script run</h2>
+  <div id="sh-missions"></div>
+  <aside class="notes">8 min. Mission 2 is meant to fail ("Permission denied"): the file is not executable yet. Answers in the teacher notes. The terminal supports for loops, command substitution, arithmetic and redirection.</aside>
+</section>
+
+<!-- 9 · Exit codes -->
+<section>
+  <div class="kicker">Did it work? <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>Exit codes and Boolean logic</h2>
+  <div class="cols">
+    <div>
+      <p class="small" style="margin-top:0">Every command ends with an <b>exit code</b>: <b>0 = success</b>, anything else = failure. <code>echo $?</code> shows the last one.</p>
+      <div class="ec">
+        <div>Command A: <button id="ec-a"></button></div>
+        <div>Command B: <button id="ec-b"></button></div>
+      </div>
+      <div id="ec-rows"></div>
+    </div>
+    <div class="small">
+      <table class="tbl"><tr><th>Write</th><th>B runs only if…</th><th>Use</th></tr>
+        <tr><td class="mono">A ; B</td><td>always</td><td>independent steps</td></tr>
+        <tr><td class="mono">A &amp;&amp; B</td><td>A succeeded</td><td>download &amp;&amp; analyse</td></tr>
+        <tr><td class="mono">A || B</td><td>A failed</td><td>try || report the error</td></tr></table>
+      <div class="callout q">This is AND / OR with <b>short-circuit evaluation</b>: in "A and B", if A is false the answer is already false, so B is never evaluated.</div>
+      <p>In scripts, <code>set -e</code> stops at the first failing command instead of carrying on with broken files.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. Note the inverted convention: in the shell 0 means "true/success", unlike 0 = false in most programming. Primer §42.</aside>
+</section>
+
+<!-- 10 · Amdahl -->
+<section>
+  <div class="kicker">Parallel speed-up <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>Amdahl's law: the serial part sets the limit</h2>
+  <div class="cols w60">
+    <div class="widget">
+      <div class="slider-row"><label>parallel fraction \(f\): <b id="am-f-v"></b></label><input type="range" id="am-f" min="0" max="100" value="90"></div>
+      <div class="slider-row"><label>cores \(p\): <b id="am-p-v"></b></label><input type="range" id="am-p" min="0" max="7" step="1" value="3"></div>
+      <svg id="am-chart" viewBox="0 0 600 300" width="100%"></svg>
+    </div>
+    <div class="small">
+      <p style="margin-top:0">If a fraction \(f\) of the work can be shared among \(p\) cores:</p>
+      $$S(p) = \frac{1}{(1-f) + f/p}$$
+      <div class="stat-row"><div class="stat"><b id="am-s"></b><br><span class="tiny">speed-up</span></div><div class="stat"><b id="am-t"></b><br><span class="tiny">10-hour job takes</span></div><div class="stat"><b id="am-lim"></b><br><span class="tiny">limit as \(p\to\infty\)</span></div></div>
+      <p>Even with infinitely many cores, \(S \le 1/(1-f)\). Tools take a threads option: <code>bwa mem -t 8</code>, <code>samtools sort -@ 4</code>.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Warm-up answer: f = 0.9, p = 8 gives S = 4.7, so 10 h → 2.1 h. With f = 0.9 the limit is 10× no matter how many cores. Primer §43.</aside>
+</section>
+
+<!-- 11 · Installing -->
+<section>
+  <div class="kicker">Getting the tools <span class="badge bio">practice</span></div>
+  <h2>Six ways to install genomics software</h2>
+  <table class="tbl" style="font-size:0.54em">
+    <tr><th>Route</th><th>Command</th><th>Good for</th><th>Needs admin (root)?</th></tr>
+    <tr><td><b>System package manager</b></td><td class="mono">sudo apt install samtools</td><td>common tools on your own Ubuntu machine; often an older version</td><td>yes</td></tr>
+    <tr><td><b>conda / mamba + Bioconda</b></td><td class="mono">mamba install -c conda-forge -c bioconda samtools</td><td>most bioinformatics tools, any version, in separate <b>environments</b></td><td>no</td></tr>
+    <tr><td><b>pip</b> (Python)</td><td class="mono">pip install biopython</td><td>Python libraries</td><td>no</td></tr>
+    <tr><td><b>R packages</b></td><td class="mono">install.packages("ggplot2")<br>BiocManager::install("Biostrings")</td><td>CRAN and Bioconductor (Lecture 3.5)</td><td>no</td></tr>
+    <tr><td><b>From source</b></td><td class="mono">./configure &amp;&amp; make &amp;&amp; make install</td><td>the newest code, or a tool nobody packaged</td><td>usually no</td></tr>
+    <tr><td><b>Containers</b></td><td class="mono">apptainer run docker://…/samtools:1.21</td><td>exactly reproducible software on any server</td><td>no (Apptainer)</td></tr>
+  </table>
+  <p class="small" style="text-align:center">On a shared university server you are <b>not</b> root: conda and containers are your friends. In Colab you are root, so <code>apt</code> works (today's notebook).</p>
+  <aside class="notes">3 min. Bioconda has more than 10,000 bioinformatics packages. mamba is a faster drop-in replacement for conda. Containers come back in Unit 4 (HPC).</aside>
+</section>
+
+<!-- 12 · DAG game -->
+<section data-results="board">
+  <div class="kicker">Dependencies form a graph <span class="badge math">maths</span> <span class="badge game">game</span></div>
+  <h2>Install in an order that never breaks</h2>
+  <div class="cols w60">
+    <div class="dag-wrap"><svg id="dag" viewBox="0 0 640 330" width="100%"></svg></div>
+    <div class="small">
+      <p style="margin-top:0">An arrow <b>A → B</b> means "A needs B installed first". There are no cycles, so this is a <b>DAG</b> (directed acyclic graph).</p>
+      <p>Click the packages in an order where every package comes after everything it needs: a <b>topological order</b>. Package managers solve exactly this.</p>
+      <div class="dag-btns" id="dag-btns"></div>
+      <div class="feedback" id="dag-fb"></div>
+    </div>
+  </div>
+  <p class="tiny" style="text-align:center;margin:0">Real dependencies from the Bioconda recipes for samtools 1.25, bcftools and htslib (libcurl's own dependencies trimmed to two).</p>
+  <aside class="notes">4 min. Valid orders start with any of the leaves (zlib, bzip2, xz, libdeflate, openssl, ncurses, gsl), then libcurl, then htslib, then samtools and bcftools in either order. A full score needs zero blocked clicks. Primer §44.</aside>
+</section>
+
+<!-- 13 · PATH and versions -->
+<section>
+  <div class="kicker">Which samtools? <span class="badge math">interactive</span></div>
+  <h2>PATH: the shell searches folders in order</h2>
+  <div class="cols">
+    <div>
+      <p class="small" style="margin-top:0"><label><input type="checkbox" id="conda-on"> <code>conda activate genomics</code></label></p>
+      <p class="mono small" id="path-var" style="font-size:0.45em;word-break:break-all"></p>
+      <div class="pathlist" id="path-list"></div>
+      <pre class="file" style="font-size:0.5em" id="path-res"></pre>
+    </div>
+    <div class="small">
+      <p style="margin-top:0">When you type <code>samtools</code>, the shell looks in each folder of <code>$PATH</code> from left to right and runs the <b>first</b> match. <code>which samtools</code> tells you which one won.</p>
+      <p>Activating a conda environment puts its folder at the <b>front</b> of PATH.</p>
+      <div class="callout q">Version numbers are not decimals. Is 1.9 newer than 1.10? As text, "1.9" &gt; "1.10"; as versions, 1.10 is newer: compare (1, 9) with (1, 10) part by part, numerically.</div>
+      <p>Always record versions: <code>samtools --version</code>, <code>conda env export &gt; environment.yml</code>.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. Ubuntu 22.04 (and Colab) apt gives samtools 1.13; Bioconda currently has 1.25. Results can differ between versions, which is why papers state versions. Comparing tuples part by part is lexicographic order (primer §44).</aside>
+</section>
+
+<!-- 14 · Quiz -->
+<section>
+  <div class="kicker">Exit quiz <span class="badge game">game</span></div>
+  <h2>Four questions</h2>
+  <div class="cols">
+    <div class="panel" id="q1"></div><div class="panel" id="q2"></div>
+    <div class="panel" id="q3"></div><div class="panel" id="q4"></div>
+  </div>
+</section>
+
+<!-- 15 · Wrap-up -->
+<section>
+  <div class="kicker">Wrap-up</div>
+  <h2>Today in one slide</h2>
+  <ul class="small">
+    <li>A running program is a process; <code>&amp;</code>, <code>nohup</code>, <code>tmux</code> keep long jobs alive.</li>
+    <li>Permissions are 9 bits = 3 octal digits: <code>chmod 755</code>.</li>
+    <li>Scripts make work repeatable; exit codes (0 = success) chain steps with <code>&amp;&amp;</code> and <code>||</code>.</li>
+    <li>Amdahl: \(S(p)=1/((1-f)+f/p)\le 1/(1-f)\).</li>
+    <li>Install with conda/Bioconda (no root), apt, pip, R, source or containers; dependencies form a DAG; PATH decides which version runs.</li>
+  </ul>
+  <div class="cols small">
+    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.3_jobs_and_installation.ipynb" target="_blank">3.3_jobs_and_installation.ipynb</a><br>Install samtools and seqtk, write and run a script, a background job, timing with threads.</div>
+    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 4 (remote machines, tmux) and ch. 12 (pipelines and scripts).<br><b>Next:</b> Lecture 3.4, R for genomics.</div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/math/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="../assets/js/live.js"></script>
+<script src="../assets/js/course.js"></script>
+<script src="../assets/js/minishell.js"></script>
+<script src="../assets/data/unit3_files.js"></script>
+<script>
+CG.initDeck();
+var $ = function (id) { return document.getElementById(id); };
+$('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
+
+CG.mcq($('warm'), { id: 'warm', q: 'On 8 cores it takes about…', options: ['1.25 hours', '2.1 hours', '5 hours', '10 hours'], answer: 1,
+  explain: '1 h stays serial; 9 h ÷ 8 = 1.1 h. Total ≈ 2.1 h: 4.7× faster, not 8×.' });
+
+// ---------- Permission switches ----------
+(function () {
+  var bits = [1, 1, 1, 1, 0, 1, 0, 0, 0], box = $('perm'), names = ['user (you)', 'group', 'others'], L = ['r', 'w', 'x'];
+  box.innerHTML = '<span></span><span class="h">r 4</span><span class="h">w 2</span><span class="h">x 1</span>';
+  names.forEach(function (n, g) {
+    box.insertAdjacentHTML('beforeend', '<span class="h" style="text-align:right">' + n + '</span>');
+    L.forEach(function (l, k) {
+      var b = document.createElement('button'); b.textContent = l;
+      b.onclick = function () { bits[g * 3 + k] ^= 1; draw(); };
+      box.appendChild(b);
+    });
+  });
+  function draw() {
+    box.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('on', !!bits[i]); });
+    var sym = '-', bin = '', oct = '';
+    for (var g = 0; g < 3; g++) {
+      var v = 0;
+      for (var k = 0; k < 3; k++) { var on = bits[g * 3 + k]; sym += on ? L[k] : '-'; bin += on; v += on * [4, 2, 1][k]; }
+      bin += ' '; oct += v;
+    }
+    $('perm-out').innerHTML = 'ls -l shows: <b>' + sym + '</b><br>binary: <b>' + bin.trim() + '</b><br>octal: <b>' + oct + '</b> → <code>chmod ' + oct + ' file</code>';
+  }
+  draw();
+})();
+CG.cardGame($('perm-game'), [
+  { html: '<code>-rw-r--r--</code> as a number?', options: ['644', '755', '622'], answer: 0, explain: 'rw- = 6, r-- = 4, r-- = 4.' },
+  { html: '<code>chmod 750 run.sh</code> gives…', options: ['-rwxr-x---', '-rwxr-xr-x', '-rw-r-----'], answer: 0, explain: '7 = rwx, 5 = r-x, 0 = ---.' },
+  { html: '<code>-rwxr-xr-x</code>: can <b>others</b> edit the file?', options: ['yes', 'no'], answer: 1, explain: 'Others have r-x: read and run, not write.' },
+  { html: '<code>-r--r--r--</code> raw.fastq.gz: can <b>you</b> overwrite it by mistake?', options: ['yes', 'no'], answer: 1, explain: '444: nobody has w. Good protection for raw data.' },
+  { html: 'You get <code>Permission denied</code> running <code>./align.sh</code>. Fix?', options: ['chmod +x align.sh', 'chmod 444 align.sh', 'rm align.sh'], answer: 0, explain: 'Add the execute bit (or run it with bash align.sh).' },
+  { html: 'How many different permission modes exist (9 switches)?', options: ['9', '27', '512'], answer: 2, explain: '2⁹ = 512 = 8³ (three octal digits).' }
+], { id: 'perm', label: 'Permissions' });
+
+// ---------- Script missions ----------
+var FILES = Object.assign({
+  'scripts/count_reads.sh': '#!/bin/bash\n# count_reads.sh: how many reads are in a FASTQ file?\n# usage: ./scripts/count_reads.sh file.fastq\n\nlines=$(wc -l < $1)\necho "$1 has $((lines / 4)) reads"\n',
+  'results/': ''
+}, window.U3FILES);
+MiniShell.mount($('sh-missions'), {
+  files: FILES, height: '280px', id: 'mission', label: 'Script mission',
+  welcome: 'Files: scripts/count_reads.sh, data/reads/SRR41113426_1.fastq and _2.fastq (first 50 reads each). Type help for commands.',
+  missions: [
+    { text: 'Look at the permissions of the files in <code>scripts</code>.', hint: '<code>ls -l scripts</code>',
+      check: function (sh, l, r) { return /^ls\b.*-\w*l/.test(l.trim()) && /count_reads\.sh/.test(r.out); }, done: 'rw-r--r--: nobody may execute it' },
+    { text: 'Try to run it on <code>data/reads/SRR41113426_1.fastq</code>.', hint: '<code>./scripts/count_reads.sh data/reads/SRR41113426_1.fastq</code>',
+      check: function (sh, l, r) { return /Permission denied/.test(r.err); }, done: 'Permission denied, as expected' },
+    { text: 'Give <b>yourself</b> permission to execute it.', hint: '<code>chmod u+x scripts/count_reads.sh</code> (or <code>chmod 755</code>)',
+      check: function (sh) { var n = sh.lookup(sh.home + '/project/scripts/count_reads.sh'); return n && (n.mode & 64); } },
+    { text: 'Now run it on the first read file.', hint: '<code>./scripts/count_reads.sh data/reads/SRR41113426_1.fastq</code>',
+      check: function (sh, l, r) { return /has 50 reads/.test(r.out); }, done: '50 reads' },
+    { text: 'Run it on <b>every</b> FASTQ file with one <code>for</code> loop.', hint: '<code>for f in data/reads/*.fastq; do ./scripts/count_reads.sh $f; done</code>',
+      check: function (sh, l, r) { return /_1\.fastq has 50/.test(r.out) && /_2\.fastq has 50/.test(r.out); } },
+    { text: 'Do the same, but save the output to <code>results/read_counts.txt</code>.', hint: 'add <code>&gt; results/read_counts.txt</code> after <code>done</code>',
+      check: function (sh) { var n = sh.lookup(sh.home + '/project/results/read_counts.txt'); return n && /_1\.fastq has 50/.test(n.content) && /_2\.fastq has 50/.test(n.content); } },
+    { text: 'Make the script private: only you may read, write and run it.', hint: '<code>chmod 700 scripts/count_reads.sh</code>',
+      check: function (sh) { var n = sh.lookup(sh.home + '/project/scripts/count_reads.sh'); return n && n.mode === 448; }, done: 'rwx------' }
+  ]
+});
+
+// ---------- Exit codes ----------
+(function () {
+  var A = true, B = true;
+  function lab(ok) { return ok ? 'succeeds (exit 0)' : 'fails (exit 1)'; }
+  function row(op, runB, final) {
+    return '<div class="ecrow">A ' + op + ' B &nbsp;→&nbsp; <span class="ran">A runs</span>, <span class="' + (runB ? 'ran' : 'skip') + '">B ' + (runB ? 'runs' : 'skipped') + '</span>; $? = ' + final + '</div>';
+  }
+  function draw() {
+    $('ec-a').textContent = lab(A); $('ec-b').textContent = lab(B);
+    var html = row(';', true, B ? 0 : 1);
+    html += row('&amp;&amp;', A, A ? (B ? 0 : 1) : 1);
+    html += row('||', !A, A ? 0 : (B ? 0 : 1));
+    $('ec-rows').innerHTML = html;
+  }
+  $('ec-a').onclick = function () { A = !A; draw(); }; $('ec-b').onclick = function () { B = !B; draw(); };
+  draw();
+})();
+
+// ---------- Amdahl ----------
+(function () {
+  var cores = [1, 2, 4, 8, 16, 32, 64, 128];
+  function S(f, p) { return 1 / ((1 - f) + f / p); }
+  function draw() {
+    var f = +$('am-f').value / 100, p = cores[+$('am-p').value];
+    $('am-f-v').textContent = Math.round(f * 100) + ' %'; $('am-p-v').textContent = p;
+    var s = S(f, p);
+    $('am-s').textContent = s.toFixed(1) + '×'; $('am-t').textContent = (10 / s).toFixed(1) + ' h';
+    $('am-lim').textContent = f < 1 ? (1 / (1 - f)).toFixed(1) + '×' : '∞';
+    var svg = $('am-chart'); svg.innerHTML = '';
+    var L = 50, R = 580, T = 15, B = 260, ymax = 64;
+    function X(i) { return L + i / 7 * (R - L); } function Y(v) { return B - Math.log2(v) / Math.log2(ymax) * (B - T); }
+    CG.svgEl('line', { x1: L, y1: B, x2: R, y2: B, stroke: '#9aa3b2' }, svg); CG.svgEl('line', { x1: L, y1: T, x2: L, y2: B, stroke: '#9aa3b2' }, svg);
+    [1, 2, 4, 8, 16, 32, 64].forEach(function (v) { CG.svgText(svg, L - 6, Y(v) + 4, v + '×', { 'text-anchor': 'end', 'font-size': 12, fill: '#5b6475' }); CG.svgEl('line', { x1: L, y1: Y(v), x2: R, y2: Y(v), stroke: '#eef0f4' }, svg); });
+    cores.forEach(function (c, i) { CG.svgText(svg, X(i), B + 18, String(c), { 'text-anchor': 'middle', 'font-size': 12, fill: '#5b6475' }); });
+    CG.svgText(svg, (L + R) / 2, 296, 'cores p', { 'text-anchor': 'middle', 'font-size': 13, fill: '#5b6475' });
+    var d1 = '', d2 = '';
+    cores.forEach(function (c, i) { d1 += (i ? 'L' : 'M') + X(i) + ',' + Y(c); d2 += (i ? 'L' : 'M') + X(i) + ',' + Y(Math.max(1, S(f, c))); });
+    CG.svgEl('path', { d: d1, fill: 'none', stroke: '#9aa3b2', 'stroke-dasharray': '6 5', 'stroke-width': 2 }, svg);
+    CG.svgText(svg, X(5.2), Y(48), 'ideal: p×', { fill: '#5b6475', 'font-size': 13 });
+    CG.svgEl('path', { d: d2, fill: 'none', stroke: '#6b4fd8', 'stroke-width': 3.5 }, svg);
+    if (f < 1) { var lim = 1 / (1 - f); if (lim <= ymax) { CG.svgEl('line', { x1: L, y1: Y(lim), x2: R, y2: Y(lim), stroke: '#d0453f', 'stroke-dasharray': '4 4' }, svg); CG.svgText(svg, R - 4, Y(lim) - 6, 'limit 1/(1−f)', { 'text-anchor': 'end', fill: '#d0453f', 'font-size': 13 }); } }
+    var i = +$('am-p').value; CG.svgEl('circle', { cx: X(i), cy: Y(Math.max(1, s)), r: 7, fill: '#6b4fd8' }, svg);
+  }
+  $('am-f').addEventListener('input', draw); $('am-p').addEventListener('input', draw); draw();
+})();
+
+// ---------- Dependency DAG game ----------
+(function () {
+  var deps = { zlib: [], bzip2: [], xz: [], libdeflate: [], openssl: [], ncurses: [], gsl: [],
+    libcurl: ['openssl', 'zlib'], htslib: ['libcurl', 'bzip2', 'xz', 'zlib', 'libdeflate'],
+    samtools: ['htslib', 'ncurses', 'zlib'], bcftools: ['htslib', 'zlib', 'gsl'] };
+  var pos = { zlib: [70, 300], bzip2: [170, 300], xz: [260, 300], libdeflate: [360, 300], openssl: [470, 300], ncurses: [570, 300], gsl: [620, 170],
+    libcurl: [470, 200], htslib: [290, 140], samtools: [200, 40], bcftools: [440, 40] };
+  var svg = $('dag'), installed = {}, mistakes = 0, reported = false;
+  function draw() {
+    svg.innerHTML = '<defs><marker id="dm" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa3b2"/></marker></defs>';
+    Object.keys(deps).forEach(function (a) {
+      deps[a].forEach(function (b) {
+        var p = pos[a], q = pos[b], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+        CG.svgEl('line', { x1: p[0] + dx / L * 22, y1: p[1] + dy / L * 18, x2: q[0] - dx / L * 26, y2: q[1] - dy / L * 20, stroke: '#9aa3b2', 'stroke-width': 1.6, 'marker-end': 'url(#dm)' }, svg);
+      });
+    });
+    Object.keys(pos).forEach(function (a) {
+      var p = pos[a], w = a.length * 9 + 22, on = installed[a];
+      CG.svgEl('rect', { x: p[0] - w / 2, y: p[1] - 15, width: w, height: 30, rx: 15, fill: on ? '#e3f6ea' : '#fff', stroke: on ? '#2e9e5b' : '#6b4fd8', 'stroke-width': 2 }, svg);
+      CG.svgText(svg, p[0], p[1] + 5, (on ? '✓ ' : '') + a, { 'text-anchor': 'middle', 'font-size': 14, 'font-family': 'monospace', fill: on ? '#1f7a45' : '#1d2433' });
+    });
+  }
+  var names = Object.keys(deps).sort();
+  names.forEach(function (a) {
+    var b = document.createElement('button'); b.textContent = a;
+    b.onclick = function () {
+      if (installed[a]) return;
+      var missing = deps[a].filter(function (d) { return !installed[d]; });
+      var fb = $('dag-fb');
+      if (missing.length) {
+        mistakes++; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
+        fb.className = 'feedback no'; fb.textContent = '✗ ' + a + ' needs ' + missing.join(', ') + ' first.';
+        return;
+      }
+      installed[a] = true; b.classList.add('done'); b.textContent = '✓ ' + a; draw();
+      var n = Object.keys(installed).length;
+      if (n === names.length) {
+        fb.className = 'feedback ' + (mistakes ? 'no' : 'ok');
+        fb.textContent = mistakes ? 'All installed, with ' + mistakes + ' blocked click(s). A topological order never gets blocked.' : '✓ A perfect topological order!';
+        if (!reported) { reported = true; CG.report($('dag'), 'dag', 'Install order (topological sort)', mistakes === 0, mistakes + ' blocked'); }
+      } else { fb.className = 'feedback ok'; fb.textContent = '✓ ' + a + ' installed (' + n + ' of ' + names.length + ')'; }
+    };
+    $('dag-btns').appendChild(b);
+  });
+  draw();
+})();
+
+// ---------- PATH ----------
+(function () {
+  var envDir = '/home/student/miniconda3/envs/genomics/bin';
+  var base = [['/usr/local/bin', null], ['/usr/bin', 'samtools 1.13 (from apt, Ubuntu 22.04)'], ['/bin', null]];
+  function draw() {
+    var list = $('conda-on').checked ? [[envDir, 'samtools 1.25 (from Bioconda)']].concat(base) : base;
+    $('path-var').textContent = 'PATH=' + list.map(function (d) { return d[0]; }).join(':');
+    var first = list.findIndex(function (d) { return d[1]; });
+    $('path-list').innerHTML = list.map(function (d, i) {
+      return '<div class="' + (i === first ? 'first' : d[1] ? '' : 'miss') + '">' + (i + 1) + '. ' + d[0] + (d[1] ? '  → ' + d[1] + (i === first ? '  ✓ used' : '  (never reached)') : '  → no samtools here') + '</div>';
+    }).join('');
+    var w = list[first];
+    $('path-res').textContent = '$ which samtools\n' + w[0] + '/samtools\n$ samtools --version | head -1\n' + w[1].split(' (')[0];
+  }
+  $('conda-on').addEventListener('change', draw); draw();
+})();
+
+// ---------- Quiz ----------
+CG.mcq($('q1'), { id: 'quiz1', q: '1. <code>chmod 640 data.tsv</code>: what may the group do?',
+  options: ['read', 'read and write', 'nothing'], answer: 0, explain: '6 = rw- (you), 4 = r-- (group), 0 = --- (others).' });
+CG.mcq($('q2'), { id: 'quiz2', q: '2. <code>wget URL &amp;&amp; gunzip file.gz</code>: when does gunzip run?',
+  options: ['always', 'only if wget succeeded', 'only if wget failed'], answer: 1, explain: '&& continues only after exit code 0.' });
+CG.mcq($('q3'), { id: 'quiz3', q: '3. 80 % of a job parallelises. Best possible speed-up with unlimited cores?',
+  options: ['5×', '80×', 'unlimited'], answer: 0, explain: '1 / (1 − 0.8) = 5.' });
+CG.mcq($('q4'), { id: 'quiz4', q: '4. You have no admin rights on the server. Best way to install samtools?',
+  options: ['sudo apt install samtools', 'conda / mamba from Bioconda', 'copy it from a friend\'s laptop'], answer: 1, explain: 'conda installs into your own folder, no root needed.' });
+</script>
+</body>
+</html>

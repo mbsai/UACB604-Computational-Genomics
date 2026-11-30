@@ -15,13 +15,14 @@
       center: false,
       transition: 'fade',
       plugins: [RevealMath.KaTeX, RevealNotes],
+      // $ is common in shell and R code ($1, $3, df$col): never typeset code as maths
+      katex: { ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+               ignoredClasses: ['rcon', 'mono', 'msh-wrap', 'stage-out', 'grepbox', 'nomath'] },
+      // Keep keyboard shortcuts from firing while students type in widgets
+      keyboardCondition: function (e) { var t = e.target; return !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)); },
     }, opts)).then(function () { if (global.Live) global.Live.init(); });
     addTimer();
-    // Keep keyboard shortcuts from firing while students type in widgets
-    document.addEventListener('keydown', function (e) {
-      var t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.stopPropagation();
-    }, true);
+
   }
 
   // Even vertical spacing: every slide gets a fixed-height frame. The kicker and

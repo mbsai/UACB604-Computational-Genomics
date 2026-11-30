@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.4 R for Genomics</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<link rel="stylesheet" href="../assets/css/course.css">
+<style>
+  .rcon { font-family: var(--r-code-font); background: #1d2433; color: #e8ecf3; border-radius: 10px; padding: 0.6em 0.9em; font-size: 0.5em; line-height: 1.45; white-space: pre; overflow-x: auto; }
+  .rcon .p { color: #8fd18f; } .rcon .c { color: #9aa3b2; } .rcon .w { color: #ffb37a; }
+  .vec { display: flex; gap: 0.2em; justify-content: center; font-family: var(--r-code-font); font-size: 0.72em; margin: 0.2em 0; align-items: center; }
+  .vec span.cell { min-width: 3.4em; text-align: center; padding: 0.25em 0.2em; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
+  .vec span.lab { min-width: 3em; text-align: right; color: var(--muted); padding-right: 0.4em; }
+  .vec span.k0 { background: #e3dcff; } .vec span.k1 { background: #fff4d6; } .vec span.k2 { background: #e3f6ea; } .vec span.k3 { background: #e3f1ff; }
+  .vec span.sel { background: #6b4fd8; color: #fff; border-color: #6b4fd8; }
+  .vec span.name { background: none; border: none; color: var(--muted); font-size: 0.8em; }
+  .rbtns { display: flex; flex-wrap: wrap; gap: 0.3em; justify-content: center; font-size: 0.58em; }
+  .rbtns button { font-family: var(--r-code-font); border: 2px solid var(--accent); background: #fff; color: var(--accent); border-radius: 8px; padding: 0.25em 0.6em; cursor: pointer; }
+  .rbtns button.chosen { background: var(--accent); color: #fff; }
+  .c-card { font-family: var(--r-code-font); font-size: 0.95em; min-height: 2.4em; }
+  .c-opts button { font-family: var(--r-code-font); font-size: 0.8em; }
+  .plot { max-height: 420px; max-width: 100%; display: block; margin: 0 auto; border-radius: 8px; border: 1px solid var(--line); }
+  .small .tbl, .small table.tbl { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1 · Title -->
+<section class="title-slide">
+  <div class="course">UACB-604 · Computational Genomics · Lecture 3.4</div>
+  <h1>R for genomics:<br>vectors all the way down</h1>
+  <div class="dna-strip" id="title-dna"></div>
+  <p class="muted small">vectors · types · indexing · data frames · summaries · functions · ggplot2</p>
+  <aside class="notes">45–50 min. Every example uses the real E. coli K-12 gene table (4,506 genes) from Lecture 3.2, now in R. Maths: vectors and element-wise operations, recycling, indicator functions, mean vs median.</aside>
+</section>
+
+<!-- 2 · Warm-up -->
+<section data-results="board">
+  <div class="kicker">Warm-up <span class="badge game">quiz</span></div>
+  <h2>What does R print?</h2>
+  <div class="cols">
+    <div class="rcon" style="font-size:0.62em"><span class="c"># thrL, thrA, thrB: the first three E. coli genes</span>
+<span class="p">&gt;</span> len &lt;- c(66, 2463, 933)
+<span class="p">&gt;</span> len * 2</div>
+    <div class="panel" id="warm"></div>
+  </div>
+  <aside class="notes">2 min. R works on whole vectors at once: every element is doubled. No loop needed. This is the idea of the whole lecture.</aside>
+</section>
+
+<!-- 3 · R basics -->
+<section>
+  <div class="kicker">Meet R <span class="badge bio">practice</span></div>
+  <h2>R: a language built for data</h2>
+  <div class="cols">
+    <div class="rcon"><span class="c"># assignment: name &lt;- value</span>
+<span class="p">&gt;</span> genome_size &lt;- 4641652        <span class="c"># E. coli K-12, bp</span>
+<span class="p">&gt;</span> genes &lt;- 4506
+<span class="p">&gt;</span> genome_size / genes            <span class="c"># bp per gene</span>
+[1] 1030.105
+<span class="p">&gt;</span> round(genes / (genome_size / 1e6))   <span class="c"># genes per Mb</span>
+[1] 971
+<span class="p">&gt;</span> ?round                         <span class="c"># help page for a function</span>
+<span class="p">&gt;</span> sqrt(c(4, 9, 16))
+[1] 2 3 4</div>
+    <div class="small">
+      <ul>
+        <li><b>Functions</b> take arguments in brackets: <code>round(x, digits = 2)</code>.</li>
+        <li><code>[1]</code> before output = "this line starts with element 1".</li>
+        <li>Packages add functions: <b>CRAN</b> has 25,927; <b>Bioconductor</b> 3.24 has 2,540 for biology (Lecture 3.5).</li>
+        <li>Where to run it: <b>Colab</b> (Runtime → R), <b>RStudio</b> on your laptop, or <code>R</code> in a terminal.</li>
+      </ul>
+      <div class="callout">The same numbers as in 3.2, now as R objects you can compute with.</div>
+    </div>
+  </div>
+  <aside class="notes">3 min. Counts fetched 30 Nov 2026 from CRAN's package index and Bioconductor's release VIEWS file. 971 genes per Mb is the bacterial "about one gene per kb" from Lecture 1.3.</aside>
+</section>
+
+<!-- 4 · Vectors -->
+<section>
+  <div class="kicker">Everything is a vector <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>Arithmetic happens element by element</h2>
+  <div class="widget">
+    <div class="rbtns" id="vec-ops"></div>
+    <div id="vec-show" style="margin-top:0.4em"></div>
+    <div class="feedback" id="vec-msg"></div>
+  </div>
+  <p class="small" style="text-align:center">In maths: \(\mathbf{x} + \mathbf{y} = (x_1+y_1, \dots, x_n+y_n)\). When the shorter vector runs out, R <b>recycles</b> it from the start.</p>
+  <aside class="notes">4 min. Click each operation. Recycling: x + 2 recycles the single 2 six times; x + c(10, 20) alternates. If the long length is not a multiple of the short one, R still does it but warns. x &gt; 1000 gives a logical vector, which drives indexing (slide 7).</aside>
+</section>
+
+<!-- 5 · Types -->
+<section>
+  <div class="kicker">Types <span class="badge math">maths</span></div>
+  <h2>A vector holds one type; mixing promotes</h2>
+  <div class="cols">
+    <div class="small">
+      <table class="tbl"><tr><th>Type</th><th>Example</th><th>In genomics</th></tr>
+        <tr><td>logical</td><td class="mono">TRUE, FALSE</td><td>is this gene long?</td></tr>
+        <tr><td>integer</td><td class="mono">190L</td><td>coordinates</td></tr>
+        <tr><td>double</td><td class="mono">0.447</td><td>GC fraction, expression</td></tr>
+        <tr><td>character</td><td class="mono">"lacZ"</td><td>gene names, sequences</td></tr>
+        <tr><td>factor</td><td class="mono">factor(c("+","-"))</td><td>categories: strand, tissue</td></tr></table>
+      <p>Mixing types moves everything <b>up</b> the order<br><b>logical &lt; integer &lt; double &lt; character</b></p>
+    </div>
+    <div class="rcon"><span class="p">&gt;</span> class(c(TRUE, 2L))
+[1] "integer"
+<span class="p">&gt;</span> class(c(TRUE, 2L, 3.5))
+[1] "numeric"
+<span class="p">&gt;</span> c(1, "a", TRUE)
+[1] "1"    "a"    "TRUE"
+<span class="p">&gt;</span> as.numeric("825bp")
+[1] NA
+<span class="w">Warning message: NAs introduced by coercion</span>
+<span class="p">&gt;</span> mean(c(825, NA, 66))
+[1] NA
+<span class="p">&gt;</span> mean(c(825, NA, 66), na.rm = TRUE)
+[1] 445.5</div>
+  </div>
+  <p class="small" style="text-align:center"><b>NA</b> = "not available", an unknown value. Anything computed from an unknown is unknown, unless you say <code>na.rm = TRUE</code>.</p>
+  <aside class="notes">4 min. All outputs are real R 4.5 output. The order is a total order: each type can represent everything below it (TRUE = 1, 1 = "1"), never the other way. A classic bug: a column with one "825bp" makes the whole column character. Primer §45.</aside>
+</section>
+
+<!-- 6 · Type game -->
+<section data-results="board">
+  <div class="kicker">Game: what type? <span class="badge game">game</span></div>
+  <h2>Predict the result</h2>
+  <div id="type-game" class="panel" style="max-width:1000px;margin:0 auto"></div>
+  <aside class="notes">4 min.</aside>
+</section>
+
+<!-- 7 · Indexing -->
+<section>
+  <div class="kicker">Indexing <span class="badge math">interactive</span></div>
+  <h2>Pick elements with <code>[ ]</code>: R counts from 1</h2>
+  <div class="widget">
+    <div id="idx-vec"></div>
+    <div class="rbtns" id="idx-btns" style="margin-top:0.4em"></div>
+    <div class="rcon" id="idx-out" style="margin-top:0.4em;min-height:3.4em;font-size:0.62em"></div>
+  </div>
+  <p class="small" style="text-align:center">Positive numbers pick, negative numbers drop, names pick by name, and a <b>logical</b> vector keeps the TRUE positions.</p>
+  <aside class="notes">5 min. Real lengths of eight E. coli genes. R is 1-based like GFF and GenBank (Lecture 1.5); Python is 0-based. len[0] returns an empty vector, not an error: a common silent bug.</aside>
+</section>
+
+<!-- 8 · prfB -->
+<section>
+  <div class="kicker">Logical indexing finds biology <span class="badge math">maths</span> <span class="badge bio">biology</span></div>
+  <h2>One line of R finds the gene that breaks the rule</h2>
+  <div class="cols">
+    <div class="rcon"><span class="c"># every protein-coding gene should be codons: length %% 3 == 0</span>
+<span class="p">&gt;</span> sum(pc$length %% 3 == 0)
+[1] 4289
+<span class="p">&gt;</span> nrow(pc)
+[1] 4290
+<span class="p">&gt;</span> pc[pc$length %% 3 != 0, ]
+     name   start     end strand length
+     prfB 3035184 3036282      -   1099</div>
+    <div class="small">
+      <p style="margin-top:0"><code>pc$length %% 3 != 0</code> is a vector of 4,290 TRUE/FALSE values: an <b>indicator function</b> \(\mathbf 1[\ell_i \bmod 3 \neq 0]\). <code>sum()</code> of it counts the TRUEs.</p>
+      <div class="callout">1,099 = 3 × 366 + 1. <b>prfB</b> makes release factor 2, and the ribosome must <b>slip one base</b> (a programmed +1 frameshift) to read it. The annotation calls it "ribosomal slippage". The gene regulates itself.</div>
+      <p>The rule "coding length is a multiple of 3" (Lecture 1.3) holds for 4,289 genes; the exception is real biology, not an error.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. %% is modulo (primer §15). This is the real result on the NCBI annotation. RF2 frameshifting: when RF2 is scarce, the ribosome pauses at an in-frame UGA, slips +1, and makes full-length RF2; when RF2 is plentiful it terminates early. Primer §46.</aside>
+</section>
+
+<!-- 9 · Indexing game -->
+<section data-results="board">
+  <div class="kicker">Game: predict the output <span class="badge game">game</span></div>
+  <h2>Indexing, without running it</h2>
+  <div id="idx-game" class="panel" style="max-width:1050px;margin:0 auto"></div>
+  <aside class="notes">4 min. Uses <code>x &lt;- c(10, 20, 30, 40, 50)</code>.</aside>
+</section>
+
+<!-- 10 · Data frames -->
+<section>
+  <div class="kicker">Tables <span class="badge bio">practice</span></div>
+  <h2>A data frame: equal-length vectors side by side</h2>
+  <div class="cols">
+    <div class="rcon"><span class="p">&gt;</span> library(readr)
+<span class="p">&gt;</span> gff &lt;- read_tsv("ecoli.gff.gz", comment = "#",
+         col_names = c("seqid","source","type","start","end",
+                       "score","strand","phase","attributes"))
+<span class="p">&gt;</span> head(genes)
+  name start  end strand        biotype length
+1 thrL   190  255      + protein_coding     66
+2 thrA   337 2799      + protein_coding   2463
+3 thrB  2801 3733      + protein_coding    933
+4 thrC  3734 5020      + protein_coding   1287
+5 yaaX  5234 5530      + protein_coding    297
+6 yaaA  5683 6459      - protein_coding    777
+<span class="p">&gt;</span> str(genes)
+'data.frame':	4506 obs. of  6 variables:
+ $ name   : chr  "thrL" "thrA" "thrB" "thrC" ...
+ $ start  : num  190 337 2801 3734 5234 ...
+ $ end    : num  255 2799 3733 5020 5530 ...
+ $ strand : chr  "+" "+" "+" "+" ...
+ <span class="c">… biotype and length columns follow</span></div>
+    <div class="small">
+      <table class="tbl"><tr><th>You write</th><th>You get</th></tr>
+        <tr><td class="mono">genes$length</td><td>one column, as a vector</td></tr>
+        <tr><td class="mono">genes[2, ]</td><td>row 2, all columns</td></tr>
+        <tr><td class="mono">genes[, c("name","length")]</td><td>two columns</td></tr>
+        <tr><td class="mono">genes[genes$strand == "-", ]</td><td>rows where the test is TRUE</td></tr>
+        <tr><td class="mono">nrow(genes); ncol(genes)</td><td>4506; 6</td></tr></table>
+      <p>Rows = observations (genes), columns = variables. A new column is one vectorised line:</p>
+      <p class="mono" style="font-size:0.85em">genes$length &lt;- genes$end - genes$start + 1</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Real output. The table is the GFF from 3.2, filtered to the 4,506 gene rows; name and biotype were pulled out of column 9 with sub() (in the notebook). df[rows, cols]: the comma separates the two dimensions, like a matrix entry a_ij.</aside>
+</section>
+
+<!-- 11 · Summaries -->
+<section>
+  <div class="kicker">Describing a distribution <span class="badge math">maths</span></div>
+  <h2>Summaries: mean, median, quantiles, counts</h2>
+  <div class="cols">
+    <div class="rcon"><span class="p">&gt;</span> summary(genes$length)
+   Min. 1st Qu.  Median    Mean 3rd Qu.    Max.
+   27.0   441.0   792.0   897.4  1203.0  7020.0
+<span class="p">&gt;</span> table(genes$biotype)
+ ncRNA  other  protein_coding  rRNA  tRNA
+   107      1            4290    22    86
+<span class="p">&gt;</span> tapply(genes$length, genes$biotype, median)
+ ncRNA  other  protein_coding  rRNA  tRNA
+   111    363             825  1542    76</div>
+    <div>
+      <img class="plot" src="../assets/img/unit3/ecoli_length_by_type.png" alt="Box plot of E. coli gene lengths by type, log scale" style="max-height:300px">
+      <p class="small" style="margin:0.3em 0 0">Mean 897 &gt; median 792: a long right tail pulls the mean up (Lecture 1.3, primer §6). <code>tapply</code> = split by group, apply a function to each group.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Real output. table() is sort | uniq -c from Lecture 3.2. tRNAs are all about 76 bp; the rRNA box is wide because it mixes 5S (~120 bp), 16S (~1,540) and 23S (~2,900): 7 operons × 3 + one extra 5S = 22.</aside>
+</section>
+
+<!-- 12 · Functions -->
+<section>
+  <div class="kicker">Your own functions <span class="badge math">maths</span></div>
+  <h2>Functions: write once, apply to every gene</h2>
+  <div class="cols">
+    <div class="rcon"><span class="c"># a function maps inputs to an output</span>
+<span class="p">&gt;</span> gc_content &lt;- function(seq) {
+    bases &lt;- strsplit(seq, "")[[1]]
+    mean(bases %in% c("G", "C"))
+  }
+<span class="p">&gt;</span> gc_content("GATTACA")
+[1] 0.2857143
+<span class="p">&gt;</span> reads &lt;- c("GGCC", "ATAT", "GATTACA")
+<span class="p">&gt;</span> sapply(reads, gc_content)
+   GGCC      ATAT   GATTACA
+1.0000000 0.0000000 0.2857143</div>
+    <div class="small">
+      <ul>
+        <li><code>function(arguments) { body }</code>; the last value is returned.</li>
+        <li><code>mean()</code> of a logical vector = the fraction of TRUEs (TRUE = 1).</li>
+        <li><code>sapply(x, f)</code> applies \(f\) to each element: \((f(x_1), \dots, f(x_n))\).</li>
+        <li>Built-in arithmetic is already vectorised: <code>end - start + 1</code> works on 4,506 genes at once, no loop.</li>
+      </ul>
+      <div class="callout q">Why is mean(c(TRUE, FALSE, FALSE, TRUE)) equal to 0.5?</div>
+    </div>
+  </div>
+  <aside class="notes">3 min. GATTACA has 2 of 7 bases G or C = 0.2857. Answer to the question: TRUE counts as 1, FALSE as 0; (1+0+0+1)/4. The mean of an indicator is a proportion (primer §46).</aside>
+</section>
+
+<!-- 13 · ggplot -->
+<section>
+  <div class="kicker">Plots <span class="badge math">maths</span></div>
+  <h2>ggplot2: map data columns to what you see</h2>
+  <div class="cols w60">
+    <img class="plot" src="../assets/img/unit3/ecoli_gene_lengths.png" alt="Histogram of E. coli protein-coding gene lengths, coloured by strand">
+    <div class="small">
+      <div class="rcon" style="font-size:0.75em">ggplot(pc, aes(x = length, fill = strand)) +
+  geom_histogram(binwidth = 100) +
+  labs(x = "gene length (bp)",
+       y = "number of genes")</div>
+      <ul>
+        <li><b>data</b>: the data frame (4,290 protein-coding genes)</li>
+        <li><b>aes</b>thetics: a mapping column → visual property (length → x position, strand → colour)</li>
+        <li><b>geom</b>: the kind of mark (histogram bars)</li>
+        <li><code>+</code> adds layers</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">3 min. The plot was made with exactly this code (plus colours and a theme) on the real data; 13 genes longer than 4 kb are outside the x range. The "grammar of graphics": a plot is a function from data to visual marks. R for Data Science ch. 1–2.</aside>
+</section>
+
+<!-- 14 · Quiz -->
+<section>
+  <div class="kicker">Exit quiz <span class="badge game">game</span></div>
+  <h2>Four questions</h2>
+  <div class="cols">
+    <div class="panel" id="q1"></div><div class="panel" id="q2"></div>
+    <div class="panel" id="q3"></div><div class="panel" id="q4"></div>
+  </div>
+</section>
+
+<!-- 15 · Wrap-up -->
+<section>
+  <div class="kicker">Wrap-up</div>
+  <h2>Today in one slide</h2>
+  <ul class="small">
+    <li>R works on whole vectors: element-wise arithmetic with recycling.</li>
+    <li>One type per vector; mixing promotes logical &lt; integer &lt; double &lt; character; NA spreads unless <code>na.rm = TRUE</code>.</li>
+    <li><code>x[i]</code> is 1-based; logical indexing = an indicator function; <code>sum()</code> counts, <code>mean()</code> gives a proportion.</li>
+    <li>Data frames are equal-length columns; <code>summary</code>, <code>table</code>, <code>tapply</code>, <code>ggplot</code> describe them.</li>
+    <li>prfB: the one E. coli gene whose length is not a multiple of 3, found in one line.</li>
+  </ul>
+  <div class="cols small">
+    <div class="panel"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.4_r_basics.ipynb" target="_blank">3.4_r_basics.ipynb</a><br>Read the real E. coli annotation, build the gene table, find prfB, summarise and plot.</div>
+    <div class="panel"><b>Reading:</b> Wickham et al., <i>R for Data Science</i>, ch. 1–4 · Akalin, <i>Computational Genomics with R</i>, ch. 2 (intro to R).<br><b>Next:</b> Lecture 3.5, Bioconductor packages for genomics.</div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/math/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="../assets/js/live.js"></script>
+<script src="../assets/js/course.js"></script>
+<script>
+CG.initDeck();
+var $ = function (id) { return document.getElementById(id); };
+$('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
+
+CG.mcq($('warm'), { id: 'warm', q: 'R prints…', options: ['[1] 132 4926 1866', '[1] 66 2463 933 66 2463 933', 'Error: cannot multiply a vector', '[1] 7848'], answer: 0,
+  explain: 'Each element is multiplied: element-wise arithmetic.' });
+
+// ---------- Vector operations with recycling ----------
+(function () {
+  var x = [66, 2463, 933, 1287, 297, 777];
+  var ops = [
+    ['x + 2', function (i) { return x[i] + 2; }, [2], '+'],
+    ['x * 2', function (i) { return x[i] * 2; }, [2], '*'],
+    ['x + c(10, 20)', function (i) { return x[i] + [10, 20][i % 2]; }, [10, 20], '+'],
+    ['x + c(1, 2, 3, 4)', function (i) { return x[i] + [1, 2, 3, 4][i % 4]; }, [1, 2, 3, 4], '+'],
+    ['x > 1000', function (i) { return x[i] > 1000 ? 'TRUE' : 'FALSE'; }, [1000], '>'],
+    ['x %% 3', function (i) { return x[i] % 3; }, [3], '%%']
+  ];
+  var box = $('vec-ops');
+  ops.forEach(function (o, k) {
+    var b = document.createElement('button'); b.textContent = o[0]; b.onclick = function () { show(k); }; box.appendChild(b);
+  });
+  function row(label, vals, cls) {
+    return '<div class="vec"><span class="lab">' + label + '</span>' + vals.map(function (v, i) { return '<span class="cell ' + (cls ? cls(i) : '') + '">' + v + '</span>'; }).join('') + '</div>';
+  }
+  function show(k) {
+    box.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('chosen', i === k); });
+    var o = ops[k], y = o[2], n = x.length;
+    var rec = x.map(function (v, i) { return y[i % y.length]; });
+    var col = function (i) { return 'k' + (Math.floor(i / y.length) % 4); };
+    $('vec-show').innerHTML = row('x', x) + row(o[3] + ' (recycled)', rec, y.length > 1 ? function (i) { return 'k' + (i % y.length); } : null) + row('=', x.map(function (v, i) { return o[1](i); }));
+    var m = $('vec-msg');
+    if (n % y.length) { m.className = 'feedback no'; m.innerHTML = 'Warning: longer object length (6) is not a multiple of shorter object length (' + y.length + '). R still recycles, but this is usually a bug.'; }
+    else { m.className = 'feedback ok'; m.innerHTML = y.length === 1 ? 'A single value is recycled to every element.' : 'c(' + y.join(', ') + ') is recycled ' + n / y.length + ' times.'; }
+  }
+  show(2);
+})();
+
+CG.cardGame($('type-game'), [
+  { html: 'class(c(1L, 2L, 3.5))', options: ['"integer"', '"numeric"', '"character"'], answer: 1, explain: '3.5 is a double; the integers are promoted.' },
+  { html: 'c(TRUE, FALSE) + 1', options: ['2 1', 'TRUE FALSE 1', 'Error'], answer: 0, explain: 'TRUE = 1, FALSE = 0, then + 1.' },
+  { html: 'class(c("thrL", 66))', options: ['"numeric"', '"character"', 'a mixed vector'], answer: 1, explain: 'Character is at the top: 66 becomes "66".' },
+  { html: 'sum(c(TRUE, TRUE, FALSE, TRUE))', options: ['3', 'TRUE', '4'], answer: 0, explain: 'Counting TRUEs: the indicator trick.' },
+  { html: 'max(c(66, NA, 2463))', options: ['2463', 'NA', '66'], answer: 1, explain: 'An unknown value could be larger: the answer is unknown.' },
+  { html: 'as.integer("2463")  then  + 1', options: ['2464', '"24631"', 'NA'], answer: 0, explain: 'Converted from text to a number first.' }
+], { id: 'type', label: 'Type' });
+
+// ---------- Indexing playground ----------
+(function () {
+  var names = ['thrL', 'thrA', 'thrB', 'thrC', 'yaaX', 'yaaA', 'lacZ', 'prfB'];
+  var v = [66, 2463, 933, 1287, 297, 777, 3075, 1099];
+  var ex = [
+    ['len[2]', function () { return [1]; }],
+    ['len[2:4]', function () { return [1, 2, 3]; }],
+    ['len[-1]', function () { return [1, 2, 3, 4, 5, 6, 7]; }],
+    ['len[c(1, 8)]', function () { return [0, 7]; }],
+    ['len[c("lacZ", "thrL")]', function () { return [6, 0]; }],
+    ['len > 1000', null, function () { return v.map(function (x) { return x > 1000 ? 'TRUE' : 'FALSE'; }); }],
+    ['len[len > 1000]', function () { return v.map(function (x, i) { return x > 1000 ? i : -1; }).filter(function (i) { return i >= 0; }); }],
+    ['which(len > 1000)', null, function () { return v.map(function (x, i) { return x > 1000 ? i + 1 : 0; }).filter(Boolean); }, true],
+    ['sum(len > 1000)', null, function () { return [v.filter(function (x) { return x > 1000; }).length]; }],
+    ['len[len %% 3 != 0]', function () { return [7]; }],
+    ['len[0]', function () { return []; }]
+  ];
+  var box = $('idx-btns');
+  function vecHtml(sel) {
+    return '<div class="vec"><span class="lab"></span>' + names.map(function (n, i) { return '<span class="cell name">[' + (i + 1) + '] ' + n + '</span>'; }).join('') + '</div>' +
+      '<div class="vec"><span class="lab">len</span>' + v.map(function (x, i) { return '<span class="cell ' + (sel && sel.indexOf(i) >= 0 ? 'sel' : '') + '">' + x + '</span>'; }).join('') + '</div>';
+  }
+  function out(sel, vals) {
+    if (sel) {
+      if (!sel.length) return 'named numeric(0)';
+      var ns = sel.map(function (i) { return names[i]; }), vs = sel.map(function (i) { return String(v[i]); });
+      var w = ns.map(function (n, k) { return Math.max(n.length, vs[k].length); });
+      return ns.map(function (n, k) { return n.padStart(w[k]); }).join(' ') + '\n' + vs.map(function (x, k) { return x.padStart(w[k]); }).join(' ');
+    }
+    return vals;
+  }
+  ex.forEach(function (e, k) {
+    var b = document.createElement('button'); b.textContent = e[0];
+    b.onclick = function () {
+      box.querySelectorAll('button').forEach(function (x, i) { x.classList.toggle('chosen', i === k); });
+      var sel = e[1] ? e[1]() : null;
+      $('idx-vec').innerHTML = vecHtml(sel || (k === 5 || k === 7 || k === 8 ? v.map(function (x, i) { return x > 1000 ? i : -1; }) : []));
+      var body;
+      if (sel) body = out(sel);
+      else if (k === 5) { var t = e[2](); body = names.map(function (n, i) { return n.padStart(Math.max(n.length, t[i].length)); }).join(' ') + '\n' + t.map(function (x, i) { return x.padStart(Math.max(names[i].length, x.length)); }).join(' '); }
+      else if (k === 7) { var w = e[2](), ns = w.map(function (i) { return names[i - 1]; }); body = ns.map(function (n, j) { return n.padStart(Math.max(n.length, String(w[j]).length)); }).join(' ') + '\n' + w.map(function (x, j) { return String(x).padStart(Math.max(ns[j].length, String(x).length)); }).join(' '); }
+      else body = '[1] ' + e[2]().join(' ');
+      $('idx-out').innerHTML = '<span class="p">&gt;</span> ' + e[0] + '\n' + body;
+    };
+    box.appendChild(b);
+  });
+  $('idx-vec').innerHTML = vecHtml([]);
+  box.querySelector('button').click();
+})();
+
+CG.cardGame($('idx-game'), [
+  { html: 'x &lt;- c(10, 20, 30, 40, 50)<br>x[3]', options: ['30', '40', '20'], answer: 0, explain: 'R counts from 1.' },
+  { html: 'x[-2]', options: ['10 30 40 50', '40', '20'], answer: 0, explain: 'A negative index drops that element.' },
+  { html: 'x[x &gt;= 30]', options: ['30 40 50', '3 4 5', 'TRUE TRUE TRUE'], answer: 0, explain: 'Logical indexing returns the values.' },
+  { html: 'which(x &gt;= 30)', options: ['30 40 50', '3 4 5', '3'], answer: 1, explain: 'which() returns the positions.' },
+  { html: 'x[c(TRUE, FALSE)]', options: ['10', '10 30 50', '10 20'], answer: 1, explain: 'The logical vector is recycled: T F T F T.' },
+  { html: 'length(x[x &gt; 100])', options: ['0', 'NA', 'Error'], answer: 0, explain: 'Nothing matches: an empty vector of length 0.' }
+], { id: 'idx', label: 'Indexing' });
+
+// ---------- Quiz ----------
+CG.mcq($('q1'), { id: 'quiz1', q: '1. <code>c(1, 2, 3, 4) + c(10, 20)</code> gives…',
+  options: ['11 22 13 24', '11 22', 'Error'], answer: 0, explain: 'c(10, 20) is recycled.' });
+CG.mcq($('q2'), { id: 'quiz2', q: '2. A column has values 825, 1254 and "66bp". Its type is…',
+  options: ['numeric', 'character', 'factor'], answer: 1, explain: 'One text value promotes the whole column.' });
+CG.mcq($('q3'), { id: 'quiz3', q: '3. <code>mean(genes$strand == "+")</code> on E. coli returns 0.49. It means…',
+  options: ['49 % of genes are on the + strand', 'the mean gene length is 0.49', 'an error'], answer: 0, explain: 'The mean of a logical vector is a proportion: 2,216 / 4,506.' });
+CG.mcq($('q4'), { id: 'quiz4', q: '4. Mean gene length 897 bp, median 792 bp. The distribution is…',
+  options: ['skewed to the right (long genes)', 'symmetric', 'skewed to the left'], answer: 0, explain: 'A long right tail pulls the mean above the median.' });
+</script>
+</body>
+</html>

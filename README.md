@@ -14,7 +14,7 @@ Interactive lecture slides and notebooks for UACB-604 (B.Sc. AI & Computational 
 |---|---|---|
 | 1 | Introduction, genome organisation, genome maps, public databases | ✅ 5 lectures (1.1–1.5) |
 | 2 | Sequencing technologies, file formats, data retrieval | ✅ 5 lectures (2.1–2.5) |
-| 3 | Linux and R for genomics | — |
+| 3 | Linux and R for genomics | ✅ 5 lectures (3.1–3.5) |
 | 4 | EMBOSS, HPC, wet-lab concepts | — |
 | 5 | Coverage, k-mers, assembly algorithms | — |
 | 6 | Assembly tools, linked reads | — |

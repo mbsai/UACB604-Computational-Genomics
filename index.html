@@ -29,8 +29,11 @@
   <h2 class="unit">Unit 2 · Sequencing technologies, file formats and data retrieval</h2>
   <div id="u2"></div>
 
-  <h2 class="unit">Units 3–12</h2>
-  <p class="soon">Linux and R · assembly · annotation · phylogeny · single-cell and multi-omics · metagenomics. Coming during the semester.</p>
+  <h2 class="unit">Unit 3 · Linux and R for genomics</h2>
+  <div id="u3"></div>
+
+  <h2 class="unit">Units 4–12</h2>
+  <p class="soon">EMBOSS and HPC · coverage and assembly · annotation · phylogeny · single-cell and multi-omics · metagenomics. Coming during the semester.</p>
 
   <p class="muted small" style="margin-top:2em">Notebooks open in Google Colab (sign in with a Google account). For R notebooks choose <b>Runtime → Change runtime type → R</b>.
   Reference books: Brown, <i>Genomes 5</i>; Pevsner, <i>Bioinformatics and Functional Genomics</i>; Akalin, <i>Computational Genomics with R</i>; Buffalo, <i>Bioinformatics Data Skills</i>.</p>
@@ -51,12 +54,20 @@ var U2 = [
   ['2.4', 'Sequence file formats', 'FASTA, GenBank, EMBL, XML, FASTQ, fast5', 'unit02/2.4_file_formats.html', 'unit02/notebooks/2.4_file_formats.ipynb', 'R'],
   ['2.5', 'Finding and downloading data', 'SRA, BioProject, accessions, wget, FTP, checksums', 'unit02/2.5_sra_data_retrieval.html', 'unit02/notebooks/2.5_data_retrieval.ipynb', 'Python']
 ];
+var U3 = [
+  ['3.1', 'The command line: files as a tree', 'Shell, paths, files, wildcards, with an in-browser practice terminal', 'unit03/3.1_command_line_basics.html', 'unit03/notebooks/3.1_command_line_basics.ipynb', 'shell'],
+  ['3.2', 'Text is data: pipes and filters', 'grep, cut, sort, uniq, awk and pipes on the E. coli genome', 'unit03/3.2_text_processing_pipes.html', 'unit03/notebooks/3.2_pipes_and_filters.ipynb', 'shell'],
+  ['3.3', 'Running jobs and installing software', 'Processes, permissions, scripts, parallel speed-up, conda/apt, PATH', 'unit03/3.3_jobs_and_installation.html', 'unit03/notebooks/3.3_jobs_and_installation.ipynb', 'shell'],
+  ['3.4', 'R for genomics', 'Vectors, indexing, data frames, summaries, ggplot2', 'unit03/3.4_r_for_genomics.html', 'unit03/notebooks/3.4_r_basics.ipynb', 'R'],
+  ['3.5', 'Bioconductor packages', 'Biostrings, GenomicRanges, SummarizedExperiment, dplyr', 'unit03/3.5_bioconductor_packages.html', 'unit03/notebooks/3.5_bioconductor.ipynb', 'R']
+];
 function render(list) { return list.map(function (l) {
   return '<div class="lect"><div class="t"><b>' + l[0] + ' · ' + l[1] + '</b><span>' + l[2] + '</span></div>' +
     '<div class="links"><a class="btn" href="' + l[3] + '">Slides</a><a class="btn ghost" href="' + COLAB + l[4] + '" target="_blank">Notebook (' + l[5] + ')</a></div></div>';
 }).join(''); }
 document.getElementById('u1').innerHTML = render(U1);
 document.getElementById('u2').innerHTML = render(U2);
+document.getElementById('u3').innerHTML = render(U3);
 </script>
 </body>
 </html>

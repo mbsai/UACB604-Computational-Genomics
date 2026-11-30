@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.2 Pipes and Filters</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<link rel="stylesheet" href="../assets/css/course.css">
+<style>
+  .stages { display: flex; gap: 0.3em; flex-wrap: wrap; align-items: center; justify-content: center; font-family: var(--r-code-font); font-size: 0.5em; }
+  .stages button { font-family: var(--r-code-font); font-size: 1em; border: 2px solid var(--accent); background: #fff; color: var(--accent); border-radius: 8px; padding: 0.3em 0.6em; cursor: pointer; }
+  .stages button.chosen { background: var(--accent); color: #fff; }
+  .stages .pipe { color: var(--muted); font-weight: 700; }
+  .stage-out { font-family: var(--r-code-font); font-size: 0.45em; background: #1d2433; color: #e8ecf3; border-radius: 10px; padding: 0.6em 0.9em; height: 250px; overflow: auto; white-space: pre; }
+  .stage-meta { font-size: 0.5em; text-align: center; color: var(--muted); }
+  .grepbox { font-family: var(--r-code-font); font-size: 0.42em; line-height: 1.45; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 0.5em 0.8em; height: 300px; overflow: auto; white-space: pre; }
+  .grepbox .hitline { background: #fff8e6; }
+  .grepbox mark { background: #ffd479; color: #1d2433; padding: 0; }
+  .grepbox .dimline { color: #b5bccb; }
+  .c-card { font-family: var(--r-code-font); font-size: 0.85em; min-height: 3em; }
+  .c-card pre { font-size: 0.85em; text-align: left; display: inline-block; margin: 0.2em 0; }
+  .c-opts button { font-family: var(--r-code-font); font-size: 0.8em; }
+  .gffcols td:first-child { font-family: var(--r-code-font); }
+  .uniqdemo { font-family: var(--r-code-font); font-size: 1em; display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; }
+  .uniqdemo pre { margin: 0; padding: 0.4em 0.7em; background: #1d2433; color: #e8ecf3; border-radius: 8px; font-size: 1em; box-shadow: none; }
+  .small .tbl, .small table.tbl { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1 · Title -->
+<section class="title-slide">
+  <div class="course">UACB-604 · Computational Genomics · Lecture 3.2</div>
+  <h1>Text is data:<br>pipes and filters</h1>
+  <div class="dna-strip" id="title-dna"></div>
+  <p class="muted small">head · wc · grep · cut · sort · uniq · awk · pipes and redirection</p>
+  <aside class="notes">45–50 min. Today every example runs on the real E. coli K-12 annotation (9,523 features) and real reads. Maths: function composition, frequency tables, the cost of sorting.</aside>
+</section>
+
+<!-- 2 · Warm-up -->
+<section data-results="board">
+  <div class="kicker">Warm-up <span class="badge game">quiz</span></div>
+  <h2>How many reads are in this file?</h2>
+  <div class="cols">
+    <div>
+      <pre class="file" style="font-size:0.62em">$ wc -l SRR41113426_1.fastq
+27032 SRR41113426_1.fastq</pre>
+      <p class="small">The real first-read file of run SRR41113426 (φX174, MiSeq), unzipped. <code>wc -l</code> counts lines.</p>
+    </div>
+    <div class="panel" id="warm"></div>
+  </div>
+  <aside class="notes">3 min. Every FASTQ record is 4 lines (Lecture 2.4), so reads = lines / 4 = 6,758. This "divide by 4" is the first shell arithmetic of the course.</aside>
+</section>
+
+<!-- 3 · Look at files -->
+<section>
+  <div class="kicker">Look before you compute <span class="badge bio">practice</span></div>
+  <h2>A GFF file: one feature per line, nine columns</h2>
+  <pre class="file" style="font-size:0.5em" id="gff-head"></pre>
+  <div class="cols small">
+    <table class="tbl gffcols" style="font-size:0.78em">
+      <tr><th>Col</th><th>Meaning</th><th>Col</th><th>Meaning</th></tr>
+      <tr><td>1</td><td>sequence (chromosome)</td><td>6</td><td>score (. = none)</td></tr>
+      <tr><td>2</td><td>source</td><td>7</td><td>strand + or −</td></tr>
+      <tr><td>3</td><td><b>type</b>: gene, CDS, tRNA…</td><td>8</td><td>phase (CDS reading frame)</td></tr>
+      <tr><td>4–5</td><td><b>start, end</b> (1-based, closed)</td><td>9</td><td>attributes: ID=…;Name=…</td></tr>
+    </table>
+    <div>
+      <p style="margin-top:0">Columns are separated by a <b>tab</b>. Useful first looks:</p>
+      <p class="mono" style="font-size:0.9em">head -n 5 file · tail file · less file · wc -l file</p>
+      <p>Before computing anything: what is one line, what separates columns, are there header lines (here: start with <code>#</code>)?</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. These are the real first lines of the NCBI annotation of E. coli K-12 MG1655 (GCF_000005845.2), with column 9 shortened. GFF = General Feature Format. Coordinates are 1-based and closed (Lecture 1.5), so length = end − start + 1.</aside>
+</section>
+
+<!-- 4 · Streams -->
+<section>
+  <div class="kicker">Streams <span class="badge bio">practice</span></div>
+  <h2>Every program reads one stream and writes two</h2>
+  <svg viewBox="0 0 900 200" width="100%" style="max-height:220px">
+    <g font-family="Inter, sans-serif" font-size="16">
+      <rect x="20" y="70" width="200" height="60" rx="10" fill="#e3f1ff"/><text x="120" y="98" text-anchor="middle" font-weight="700">stdin</text><text x="120" y="118" text-anchor="middle" font-size="13" fill="#5b6475">keyboard, file, or a pipe</text>
+      <line x1="220" y1="100" x2="340" y2="100" stroke="#5b6475" stroke-width="3" marker-end="url(#ar)"/>
+      <rect x="340" y="55" width="220" height="90" rx="14" fill="#6b4fd8"/><text x="450" y="98" text-anchor="middle" font-weight="700" fill="#fff" font-size="20">a command</text><text x="450" y="122" text-anchor="middle" fill="#e3dcff" font-size="13">e.g. grep, sort, cut</text>
+      <line x1="560" y1="80" x2="680" y2="45" stroke="#2e9e5b" stroke-width="3" marker-end="url(#ar2)"/>
+      <line x1="560" y1="120" x2="680" y2="155" stroke="#d0453f" stroke-width="3" marker-end="url(#ar3)"/>
+      <rect x="680" y="15" width="200" height="60" rx="10" fill="#e3f6ea"/><text x="780" y="43" text-anchor="middle" font-weight="700">stdout</text><text x="780" y="63" text-anchor="middle" font-size="13" fill="#5b6475">results: screen, file, pipe</text>
+      <rect x="680" y="125" width="200" height="60" rx="10" fill="#ffe4e1"/><text x="780" y="153" text-anchor="middle" font-weight="700">stderr</text><text x="780" y="173" text-anchor="middle" font-size="13" fill="#5b6475">error messages: screen</text>
+    </g>
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker>
+      <marker id="ar2" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e9e5b"/></marker>
+      <marker id="ar3" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d0453f"/></marker>
+    </defs>
+  </svg>
+  <table class="tbl" style="font-size:0.5em">
+    <tr><th>You write</th><th>Effect</th><th>Example</th></tr>
+    <tr><td class="mono">&gt; file</td><td>send stdout to a file (<b>overwrites</b> it!)</td><td class="mono">grep -c tRNA ecoli.gff &gt; counts.txt</td></tr>
+    <tr><td class="mono">&gt;&gt; file</td><td>append stdout to the end of a file</td><td class="mono">echo "run 2 done" &gt;&gt; log.txt</td></tr>
+    <tr><td class="mono">&lt; file</td><td>read stdin from a file</td><td class="mono">wc -l &lt; reads.fastq</td></tr>
+    <tr><td class="mono">2&gt; file</td><td>send error messages to a file</td><td class="mono">bwa mem ref.fa r.fq &gt; out.sam 2&gt; bwa.log</td></tr>
+    <tr><td class="mono">a | b</td><td>stdout of a becomes stdin of b</td><td class="mono">cut -f3 ecoli.gff | sort</td></tr>
+  </table>
+  <aside class="notes">3 min. The classic mistake: sort file > file empties the file before sort reads it. Keeping stderr separate is why an aligner can write SAM to stdout and progress messages to the screen.</aside>
+</section>
+
+<!-- 5 · Composition -->
+<section>
+  <div class="kicker">Pipes are function composition <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>Count every feature type in the E. coli genome</h2>
+  <div class="stages" id="stages"></div>
+  <div class="stage-meta" id="stage-meta"></div>
+  <div class="stage-out" id="stage-out"></div>
+  <p class="small" style="text-align:center;margin:0.2em 0 0">Each command is a function from text to text; the pipeline is their composition \(\;h = f_5 \circ f_4 \circ f_3 \circ f_2 \circ f_1\), read left to right.</p>
+  <aside class="notes">4 min. Click each stage: watch 9,525 lines shrink to 11. The commands run live in the browser on the real file. Order matters, as with composition of functions: uniq before sort gives a different (wrong) answer. Final answer: 4,506 gene, 4,340 CDS, 216 exon, 145 pseudogene, 108 ncRNA, 86 tRNA, 50 mobile elements, 48 sequence features, 22 rRNA, 1 region, 1 origin.</aside>
+</section>
+
+<!-- 6 · grep -->
+<section>
+  <div class="kicker">Finding lines <span class="badge math">interactive</span></div>
+  <h2>grep: keep the lines that match a pattern</h2>
+  <div class="cols w60">
+    <div>
+      <p class="small" style="margin:0 0 0.3em"><code>grep</code> <input id="grep-in" type="text" value="CCGG" style="width:35%;font-family:var(--r-code-font)"> <code>phiX174.fasta</code> &nbsp;<b id="grep-n"></b></p>
+      <div class="grepbox" id="grep-box"></div>
+    </div>
+    <div class="small">
+      <table class="tbl"><tr><th>Pattern</th><th>Matches</th></tr>
+        <tr><td class="mono">^&gt;</td><td>lines starting with &gt;</td></tr>
+        <tr><td class="mono">TAA$</td><td>lines ending in TAA</td></tr>
+        <tr><td class="mono">G.C</td><td>G, any one character, C</td></tr>
+        <tr><td class="mono">GAT[AT]C</td><td>GATAC or GATTC</td></tr></table>
+      <p><code>-c</code> count lines · <code>-v</code> lines that do <b>not</b> match · <code>-o</code> only the matches · <code>-i</code> ignore case</p>
+      <div class="callout q">φX174 has <b>5</b> CCGG sites, but grep finds only 4 lines. Why?</div>
+    </div>
+  </div>
+  <aside class="notes">4 min. Answer: grep works line by line, and the FASTA is wrapped at 70 bases; one CCGG is split across a line break. Join the lines first: grep -v '>' phiX174.fasta | tr -d '\n' | grep -o CCGG | wc -l gives 5. Also try GAATTC (EcoRI): 0. φX174 has no EcoRI, BamHI, HindIII or PstI sites, a classic fact. Patterns are regular expressions (primer §24), not wildcards: here . means any character and * means "repeat".</aside>
+</section>
+
+<!-- 7 · Frequency tables -->
+<section>
+  <div class="kicker">Counting <span class="badge math">maths</span></div>
+  <h2><code>sort | uniq -c</code> builds a frequency table</h2>
+  <div class="cols">
+    <div class="small">
+      <p style="margin-top:0">Which strand are E. coli genes on?</p>
+      <pre class="file" style="font-size:0.85em">$ awk -F'\t' '$3=="gene"' ecoli_mg1655.gff \
+    | cut -f7 | sort | uniq -c
+   2216 +
+   2290 -</pre>
+      <p>The counts add up to the number of lines: 2,216 + 2,290 = 4,506 genes. Divide by the total and you have an <b>empirical distribution</b>: 49.2 % plus strand, 50.8 % minus.</p>
+    </div>
+    <div class="small">
+      <p style="margin-top:0"><b>Why sort first?</b> <code>uniq</code> only compares each line with the <b>one before it</b>.</p>
+      <div class="uniqdemo">
+        <div><b>uniq -c</b> unsorted<pre id="u1"></pre></div>
+        <div><b>sort | uniq -c</b><pre id="u2"></pre></div>
+      </div>
+      <p>Sorting puts equal lines next to each other, so one pass is enough.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. The unsorted example is the strand column of the first 12 genes. Many tools (and the R function table(), Lecture 3.4) do this same counting.</aside>
+</section>
+
+<!-- 8 · Cost of sorting -->
+<section>
+  <div class="kicker">What does sorting cost? <span class="badge math">maths</span></div>
+  <h2>Comparing every pair is far too slow</h2>
+  <div class="cols w60">
+    <svg id="cost-chart" viewBox="0 0 600 340" width="100%"></svg>
+    <div class="small">
+      <p style="margin-top:0">To sort \(n\) lines:</p>
+      <ul>
+        <li><b>Naive</b> (compare all pairs): about \(n^2\) comparisons.</li>
+        <li><b>Merge sort</b> (what <code>sort</code> uses): about \(n \log_2 n\).</li>
+      </ul>
+      <table class="tbl"><tr><th>\(n\)</th><th>\(n^2\)</th><th>\(n\log_2 n\)</th></tr>
+        <tr><td>9,523 GFF lines</td><td>90.7 million</td><td>126 thousand</td></tr>
+        <tr><td>27 million FASTQ lines</td><td>\(7\times10^{14}\)</td><td>\(6.7\times10^{8}\)</td></tr></table>
+      <p>The second row is the difference between <b>under a second</b> and <b>weeks</b>.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. Merge sort: split in half, sort each half, merge; log2(n) levels of halving, n work per level. Primer §40. For 27 M lines at ~10^8 comparisons per second: n² ≈ 7×10^6 s ≈ 80 days; n log n ≈ 7 s.</aside>
+</section>
+
+<!-- 9 · awk -->
+<section>
+  <div class="kicker">Columns and arithmetic <span class="badge math">maths</span></div>
+  <h2>awk: a calculator for columns</h2>
+  <div class="cols">
+    <div class="small">
+      <pre class="file" style="font-size:0.8em"><span class="m"># gene length = end − start + 1 (1-based, closed)</span>
+$ awk -F'\t' '$3=="gene" {print $5-$4+1}' ecoli_mg1655.gff | sort -n | tail -1
+7020
+
+<span class="m"># mean: add up, then divide by the count</span>
+$ awk -F'\t' '$3=="gene" {s += $5-$4+1; n++} END {print s/n}' ecoli_mg1655.gff
+897.422
+
+<span class="m"># every second line of four = the sequences of a FASTQ</span>
+$ awk 'NR % 4 == 2 {print length($0)}' SRR41113426_1.fastq | sort -n | uniq -c</pre>
+    </div>
+    <div class="small">
+      <table class="tbl"><tr><th>awk word</th><th>Means</th></tr>
+        <tr><td class="mono">-F'\t'</td><td>columns are separated by tabs</td></tr>
+        <tr><td class="mono">$3, $5</td><td>column 3, column 5 (<code>$0</code> = whole line)</td></tr>
+        <tr><td class="mono">pattern {action}</td><td>do the action only on lines where the pattern is true</td></tr>
+        <tr><td class="mono">NR</td><td>line number</td></tr>
+        <tr><td class="mono">END {…}</td><td>run once, after the last line</td></tr></table>
+      <p>The longest E. coli gene is <b>yeeJ</b> (7,020 bp); the mean gene is 897 bp; reads in this run are 279 bp.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. NR % 4 == 2 picks lines 2, 6, 10…: the sequence line of each record. Modular arithmetic again (primer §15). The mean includes RNA genes; protein-coding genes alone average 930 bp (notebook).</aside>
+</section>
+
+<!-- 10 · Predict game -->
+<section data-results="board">
+  <div class="kicker">Game: predict the output <span class="badge game">game</span></div>
+  <h2>What does this pipeline print?</h2>
+  <div id="pred-game" class="panel" style="max-width:1100px;margin:0 auto"></div>
+  <aside class="notes">5 min. Six cards, all with small inputs shown on the card.</aside>
+</section>
+
+<!-- 11 · Missions -->
+<section data-results="board">
+  <div class="kicker">Game: seven missions <span class="badge game">game</span></div>
+  <h2>Interrogate the E. coli genome</h2>
+  <div id="sh-missions"></div>
+  <aside class="notes">8 min. Checked automatically; scores on the board. Answers: 50 reads; 86 tRNA genes; 4 lac genes (lacA, lacY, lacZ, lacI) all on the − strand; longest gene yeeJ; results/feature_counts.txt; GC count. Several correct commands exist for each.</aside>
+</section>
+
+<!-- 12 · One-liners -->
+<section>
+  <div class="kicker">Sequence one-liners <span class="badge bio">practice</span></div>
+  <h2>Six commands for FASTA and FASTQ files</h2>
+  <table class="tbl" style="font-size:0.56em">
+    <tr><th>Task</th><th>Command</th><th>On the real files</th></tr>
+    <tr><td>count reads</td><td class="mono">echo $(( $(wc -l &lt; r.fastq) / 4 ))</td><td>6,758</td></tr>
+    <tr><td>count sequences in a FASTA</td><td class="mono">grep -c '^&gt;' genome.fasta</td><td>1</td></tr>
+    <tr><td>genome length</td><td class="mono">grep -v '^&gt;' phiX174.fasta | tr -d '\n' | wc -c</td><td>5,386</td></tr>
+    <tr><td>GC count</td><td class="mono">grep -v '^&gt;' phiX174.fasta | grep -o '[GC]' | wc -l</td><td>2,411 (44.8 %)</td></tr>
+    <tr><td>read lengths</td><td class="mono">awk 'NR%4==2 {print length($0)}' r.fastq | sort -n | uniq -c</td><td>6,723 reads of 279 bp</td></tr>
+    <tr><td>reverse complement</td><td class="mono">echo ACGTTT | rev | tr ACGT TGCA</td><td>AAACGT</td></tr>
+  </table>
+  <div class="callout q small">Trap: <code>grep -c '^@' r.fastq</code> gives <b>6,794</b>, not 6,758. In this file 36 <b>quality</b> lines happen to start with <code>@</code> (Q31, Lecture 2.4). Count lines and divide by 4, or match the read names: <code>grep -c '^@SRR'</code>.</div>
+  <aside class="notes">3 min. All numbers are from the real full files (SRR41113426_1: 6,758 reads; φX174 NC_001422.1). $(( )) is shell arithmetic.</aside>
+</section>
+
+<!-- 13 · Quiz -->
+<section>
+  <div class="kicker">Exit quiz <span class="badge game">game</span></div>
+  <h2>Four questions</h2>
+  <div class="cols">
+    <div class="panel" id="q1"></div><div class="panel" id="q2"></div>
+    <div class="panel" id="q3"></div><div class="panel" id="q4"></div>
+  </div>
+</section>
+
+<!-- 14 · Wrap-up -->
+<section>
+  <div class="kicker">Wrap-up</div>
+  <h2>Today in one slide</h2>
+  <ul class="small">
+    <li>Commands read stdin and write stdout and stderr; <code>&gt;</code> <code>&gt;&gt;</code> <code>&lt;</code> redirect them.</li>
+    <li>A pipe composes functions: <code>a | b | c</code> = \(c\circ b\circ a\).</li>
+    <li><code>grep</code> keeps lines, <code>cut</code> keeps columns, <code>sort | uniq -c</code> counts, <code>awk</code> computes.</li>
+    <li>Sorting costs \(n\log n\), not \(n^2\); that is why it scales to millions of lines.</li>
+    <li>Know your format: line-wrapped FASTA and <code>@</code> in quality lines both fool naive commands.</li>
+  </ul>
+  <div class="cols small">
+    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.2_pipes_and_filters.ipynb" target="_blank">3.2_pipes_and_filters.ipynb</a><br>The full E. coli annotation and all 6,758 read pairs: counts, lengths, GC, the lac operon.</div>
+    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 3 (pipes, redirection) and ch. 7 (Unix data tools).<br><b>Next:</b> Lecture 3.3, running jobs and installing software.</div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/math/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="../assets/js/live.js"></script>
+<script src="../assets/js/course.js"></script>
+<script src="../assets/js/minishell.js"></script>
+<script src="../assets/data/unit3_files.js"></script>
+<script>
+CG.initDeck();
+var $ = function (id) { return document.getElementById(id); };
+$('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
+var GFF = window.U3FILES['data/ecoli_mg1655.gff'];
+
+CG.mcq($('warm'), { id: 'warm', q: 'How many reads?', options: ['27,032', '13,516', '6,758', '108,128'], answer: 2,
+  explain: 'One FASTQ record = 4 lines (name, sequence, +, quality): 27,032 / 4 = 6,758.' });
+
+$('gff-head').textContent = GFF.split('\n').slice(0, 7).join('\n');
+
+// ---------- Pipeline stages (live on the real file) ----------
+(function () {
+  var sh = new MiniShell.Shell({ files: { 'ecoli_mg1655.gff': GFF } });
+  var st = ["cat ecoli_mg1655.gff", "grep -v '^#'", "cut -f3", "sort", "uniq -c", "sort -rn"];
+  var box = $('stages');
+  st.forEach(function (c, i) {
+    if (i) box.insertAdjacentHTML('beforeend', '<span class="pipe">|</span>');
+    var b = document.createElement('button'); b.textContent = c;
+    b.onclick = function () { show(i); };
+    box.appendChild(b);
+  });
+  function show(k) {
+    box.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('chosen', i <= k); });
+    var cmd = st.slice(0, k + 1).join(' | ');
+    var r = sh.run(cmd, { noHistory: true }), ls = r.out.split('\n'); ls.pop();
+    $('stage-meta').innerHTML = '<code>' + cmd.replace(/</g, '&lt;') + '</code> → <b>' + ls.length.toLocaleString() + ' lines</b>';
+    $('stage-out').textContent = ls.slice(0, 40).join('\n') + (ls.length > 40 ? '\n… ' + (ls.length - 40).toLocaleString() + ' more lines' : '');
+  }
+  show(0);
+})();
+
+// ---------- Live grep ----------
+(function () {
+  var lines = window.U3FILES['data/phiX174.fasta'].split('\n'); lines.pop();
+  function draw() {
+    var v = $('grep-in').value, re = null, n = 0, html = '';
+    try { re = v ? new RegExp(v, 'g') : null; } catch (e) { re = null; }
+    lines.forEach(function (l) {
+      var safe = l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      re && (re.lastIndex = 0);
+      if (re && re.test(l)) {
+        n++; re.lastIndex = 0;
+        html += '<div class="hitline">' + l.replace(re, function (m) { return '\u0001' + m + '\u0002'; }).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>') + '</div>';
+      } else html += '<div class="dimline">' + safe + '</div>';
+    });
+    $('grep-box').innerHTML = html;
+    $('grep-n').textContent = re ? n + ' matching lines' : 'invalid pattern';
+  }
+  $('grep-in').addEventListener('input', draw); draw();
+})();
+
+// ---------- uniq demo: strand of the first 12 genes ----------
+(function () {
+  var sh = new MiniShell.Shell({ files: { 'g.gff': GFF } });
+  var strands = sh.run("awk -F'\\t' '$3==\"gene\"' g.gff | head -12 | cut -f7", { noHistory: true }).out;
+  var sh2 = new MiniShell.Shell({ files: { 's.txt': strands } });
+  $('u1').textContent = sh2.run('uniq -c s.txt', { noHistory: true }).out;
+  $('u2').textContent = sh2.run('sort s.txt | uniq -c', { noHistory: true }).out;
+})();
+
+// ---------- Cost chart ----------
+(function () {
+  var svg = $('cost-chart'), W = 600, H = 340, L = 60, B = 290, T = 20, R = 580;
+  var nmax = 2000, ymax = 4e6;
+  function X(n) { return L + n / nmax * (R - L); } function Y(v) { return B - Math.min(v, ymax) / ymax * (B - T); }
+  CG.svgEl('line', { x1: L, y1: B, x2: R, y2: B, stroke: '#9aa3b2' }, svg); CG.svgEl('line', { x1: L, y1: T, x2: L, y2: B, stroke: '#9aa3b2' }, svg);
+  function curve(f, col, lab, lx) {
+    var d = ''; for (var n = 1; n <= nmax; n += 20) d += (d ? 'L' : 'M') + X(n).toFixed(1) + ',' + Y(f(n)).toFixed(1);
+    CG.svgEl('path', { d: d, fill: 'none', stroke: col, 'stroke-width': 3.5 }, svg);
+    CG.svgText(svg, lx[0], lx[1], lab, { fill: col, 'font-size': 16, 'font-weight': 700 });
+  }
+  curve(function (n) { return n * n; }, '#d0453f', 'n² (all pairs)', [215, 50]);
+  curve(function (n) { return n * Math.log2(n); }, '#2e9e5b', 'n log₂ n (merge sort)', [380, 250]);
+  CG.svgText(svg, (L + R) / 2, 325, 'number of lines n', { 'text-anchor': 'middle', fill: '#5b6475', 'font-size': 14 });
+  CG.svgText(svg, 18, 160, 'comparisons', { fill: '#5b6475', 'font-size': 14, transform: 'rotate(-90 18 160)', 'text-anchor': 'middle' });
+  [0, 500, 1000, 1500, 2000].forEach(function (n) { CG.svgText(svg, X(n), B + 18, String(n), { 'text-anchor': 'middle', 'font-size': 12, fill: '#5b6475' }); });
+  ['0', '1 M', '2 M', '3 M', '4 M'].forEach(function (t, i) { CG.svgText(svg, L - 6, Y(i * 1e6) + 4, t, { 'text-anchor': 'end', 'font-size': 12, fill: '#5b6475' }); });
+})();
+
+// ---------- Predict game ----------
+CG.cardGame($('pred-game'), [
+  { html: 'file <b>s.txt</b>: <pre>+\n-\n-\n+\n-</pre><br><code>sort s.txt | uniq -c</code>', options: ['2 +, 3 −', '1 +, 2 −, 1 +, 1 −', '5'], answer: 0, explain: 'Sorted: + + − − −, then counted.' },
+  { html: 'same file: <code>uniq -c s.txt</code> (no sort)', options: ['2 +, 3 −', '1 +, 2 −, 1 +, 1 −', '3 +, 2 −'], answer: 1, explain: 'uniq only merges neighbours: + | − − | + | −.' },
+  { html: '<code>grep -c GAATTC phiX174.fasta</code><br>(EcoRI site)', options: ['0', '1', '5'], answer: 0, explain: 'φX174 has no EcoRI site at all.' },
+  { html: 'file <b>t.tsv</b>: <pre>gene\t190\t255\ngene\t337\t2799</pre><br><code>awk -F\'\\t\' \'{print $3-$2+1}\' t.tsv</code>', options: ['65, 2462', '66, 2463', '255, 2799'], answer: 1, explain: '255 − 190 + 1 = 66 and 2799 − 337 + 1 = 2463 (thrL and thrA, the first two E. coli genes).' },
+  { html: '<code>echo GATTACA | rev | tr ACGT TGCA</code>', options: ['TGTAATC', 'CTAATGT', 'ACATTAG'], answer: 0, explain: 'rev: ACATTAG; complement: TGTAATC.' },
+  { html: '<code>head -n 8 r.fastq | wc -l</code><br>(r.fastq has 27,032 lines)', options: ['8', '2', '27,032'], answer: 0, explain: 'head passes on 8 lines (= 2 reads); wc counts them.' }
+], { id: 'pred', label: 'Predict the output' });
+
+// ---------- Missions ----------
+var FILES = Object.assign({ 'results/': '' }, window.U3FILES);
+MiniShell.mount($('sh-missions'), {
+  files: FILES, height: '290px', id: 'mission', label: 'GFF mission',
+  welcome: 'Files: data/ecoli_mg1655.gff, data/phiX174.fasta, data/reads/SRR41113426_1.fastq (first 50 reads). Type help for commands.',
+  missions: [
+    { text: 'How many <b>reads</b> are in <code>data/reads/SRR41113426_1.fastq</code>?', hint: '<code>wc -l</code> then divide by 4, or <code>grep -c \'^@SRR\'</code>',
+      check: function (sh, l, r) { return /(^|\D)(50|200)(\D|$)/.test(r.out) && /SRR41113426_1/.test(l); }, done: '200 lines = 50 reads' },
+    { text: 'How many <b>tRNA genes</b> does E. coli have?', hint: '<code>grep -c \'gene_biotype=tRNA\' data/ecoli_mg1655.gff</code>',
+      check: function (sh, l, r) { return /(^|\D)86(\D|$)/.test(r.out); }, done: '86 tRNA genes' },
+    { text: 'Count E. coli <b>genes</b> on each strand.', hint: 'keep gene lines with awk, take column 7, then <code>sort | uniq -c</code>',
+      check: function (sh, l, r) { return /2216\s+\+/.test(r.out) && /2290\s+-/.test(r.out); }, done: '2,216 plus, 2,290 minus' },
+    { text: 'Show the <b>gene</b> lines of the lac genes (names start with <code>lac</code>).', hint: '<code>grep \'Name=lac\' data/ecoli_mg1655.gff | awk -F\'\\t\' \'$3=="gene"\'</code>',
+      check: function (sh, l, r) { var ls = r.out.trim().split('\n'); return ls.length === 4 && ls.every(function (x) { return /\tgene\t/.test(x) && /Name=lac/.test(x); }); }, done: 'lacA, lacY, lacZ, lacI, all on the − strand' },
+    { text: 'Which gene is the <b>longest</b>? Print its length and line.', hint: '<code>awk -F\'\\t\' \'$3=="gene" {print $5-$4+1, $9}\' data/ecoli_mg1655.gff | sort -n | tail -1</code>',
+      check: function (sh, l, r) { return /7020/.test(r.out) && /yeeJ/.test(r.out); }, done: 'yeeJ, 7,020 bp' },
+    { text: 'Save the feature-type counts into <code>results/feature_counts.txt</code>.', hint: '<code>grep -v \'^#\' data/ecoli_mg1655.gff | cut -f3 | sort | uniq -c &gt; results/feature_counts.txt</code>',
+      check: function (sh) { var n = sh.lookup(sh.home + '/project/results/feature_counts.txt'); return n && /4506\s+gene/.test(n.content) && /86\s+tRNA/.test(n.content); }, done: 'saved, check it with cat' },
+    { text: 'Count the <b>G and C</b> bases in the φX174 genome.', hint: '<code>grep -v \'^&gt;\' data/phiX174.fasta | grep -o \'[GC]\' | wc -l</code>',
+      check: function (sh, l, r) { return /(^|\D)2411(\D|$)/.test(r.out); }, done: '2,411 of 5,386 = 44.8 % GC' }
+  ]
+});
+
+// ---------- Quiz ----------
+CG.mcq($('q1'), { id: 'quiz1', q: '1. <code>sort data.txt &gt; data.txt</code> leaves data.txt…',
+  options: ['sorted', 'empty', 'unchanged'], answer: 1, explain: '> empties the file before sort reads it. Write to a new file.' });
+CG.mcq($('q2'), { id: 'quiz2', q: '2. In <code>a | b | c</code>, which runs on the output of b?',
+  options: ['a', 'c', 'none'], answer: 1, explain: 'Left to right: c ∘ b ∘ a.' });
+CG.mcq($('q3'), { id: 'quiz3', q: '3. A GFF gene has start 337 and end 2799. Its length?',
+  options: ['2,462', '2,463', '2,799'], answer: 1, explain: '1-based closed: end − start + 1.' });
+CG.mcq($('q4'), { id: 'quiz4', q: '4. Sorting 1 million lines takes roughly how many comparisons?',
+  options: ['20 million (n log₂ n)', '1 trillion (n²)', '1 million (n)'], answer: 0, explain: 'log₂(10⁶) ≈ 20, so about 2 × 10⁷.' });
+</script>
+</body>
+</html>

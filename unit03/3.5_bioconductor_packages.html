@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.5 Bioconductor Packages</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<link rel="stylesheet" href="../assets/css/course.css">
+<style>
+  .rcon { font-family: var(--r-code-font); background: #1d2433; color: #e8ecf3; border-radius: 10px; padding: 0.6em 0.9em; font-size: 0.48em; line-height: 1.45; white-space: pre; overflow-x: auto; }
+  .rcon .p { color: #8fd18f; } .rcon .c { color: #9aa3b2; }
+  .rbtns { display: flex; flex-wrap: wrap; gap: 0.3em; justify-content: center; font-size: 0.45em; }
+  .rbtns button { font-family: var(--r-code-font); border: 2px solid var(--accent); background: #fff; color: var(--accent); border-radius: 8px; padding: 0.25em 0.6em; cursor: pointer; }
+  .rbtns button.chosen { background: var(--accent); color: #fff; }
+  .c-card { font-family: var(--r-code-font); font-size: 0.9em; min-height: 2.6em; }
+  .c-opts button { font-size: 0.8em; }
+  .bignum { font-size: 1.5em; font-weight: 800; color: var(--accent); display: block; line-height: 1.1; }
+  .se-grid td { text-align: center; }
+  .small .tbl, .small table.tbl { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1 · Title -->
+<section class="title-slide">
+  <div class="course">UACB-604 · Computational Genomics · Lecture 3.5</div>
+  <h1>Bioconductor: genomes as<br>strings and intervals</h1>
+  <div class="dna-strip" id="title-dna"></div>
+  <p class="muted small">BiocManager · Biostrings · IRanges / GenomicRanges · rtracklayer · SummarizedExperiment · dplyr</p>
+  <aside class="notes">45–50 min. Last lecture of Unit 3. Maths: interval algebra (overlap, union, gaps, coverage as a step function), and the cost of overlap queries. All results are real runs on φX174, the E. coli annotation and the airway dataset.</aside>
+</section>
+
+<!-- 2 · Warm-up -->
+<section data-results="board">
+  <div class="kicker">Warm-up <span class="badge game">quiz</span></div>
+  <h2>Do these two genes overlap?</h2>
+  <div class="cols">
+    <div class="small">
+      <svg viewBox="0 0 560 150" width="100%">
+        <g font-family="Inter, sans-serif" font-size="15">
+          <line x1="20" y1="120" x2="540" y2="120" stroke="#9aa3b2"/>
+          <rect x="60" y="30" width="200" height="30" rx="6" fill="#6b4fd8"/><text x="160" y="50" text-anchor="middle" fill="#fff" font-weight="700">gene A [100, 200]</text>
+          <rect x="160" y="72" width="300" height="30" rx="6" fill="#e0a100"/><text x="310" y="92" text-anchor="middle" fill="#fff" font-weight="700">gene B [150, 300]</text>
+          <text x="60" y="140" text-anchor="middle" fill="#5b6475">100</text><text x="160" y="140" text-anchor="middle" fill="#5b6475">150</text><text x="260" y="140" text-anchor="middle" fill="#5b6475">200</text><text x="460" y="140" text-anchor="middle" fill="#5b6475">300</text>
+        </g>
+      </svg>
+      <p>1-based, closed coordinates, as in GFF (Lecture 3.2).</p>
+    </div>
+    <div class="panel" id="warm"></div>
+  </div>
+  <aside class="notes">2 min. Shared bases 150, 151, …, 200: that is 200 − 150 + 1 = 51 bases. The off-by-one (50 vs 51) is the 1-based closed convention again (Lecture 1.5). Today's maths is the algebra of such intervals.</aside>
+</section>
+
+<!-- 3 · Installing -->
+<section>
+  <div class="kicker">Getting the packages <span class="badge bio">practice</span></div>
+  <h2>CRAN for general R, Bioconductor for biology</h2>
+  <div class="cols">
+    <div class="rcon"><span class="c"># once per computer (Colab: once per session)</span>
+<span class="p">&gt;</span> install.packages("BiocManager")
+<span class="p">&gt;</span> BiocManager::install(c("Biostrings", "GenomicRanges",
+                         "rtracklayer"))
+<span class="c"># every session: load what you use</span>
+<span class="p">&gt;</span> library(GenomicRanges)
+<span class="c"># record versions for your methods section</span>
+<span class="p">&gt;</span> packageVersion("Biostrings")
+[1] '2.78.0'
+<span class="p">&gt;</span> sessionInfo()</div>
+    <div class="small">
+      <div class="cols" style="gap:0.5em">
+        <div class="panel" style="text-align:center"><span class="bignum">25,927</span>CRAN packages</div>
+        <div class="panel" style="text-align:center"><span class="bignum">2,540</span>Bioconductor 3.24 software packages</div>
+      </div>
+      <ul>
+        <li>Bioconductor releases <b>twice a year</b>, tied to an R version, and all its packages are tested together.</li>
+        <li>Plus 929 annotation and 443 experiment-data packages (genomes, gene IDs, example datasets).</li>
+        <li><code>::</code> calls one function from a package without loading all of it.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">3 min. Counts fetched 30 Nov 2026. In Colab, installing these Bioconductor packages takes a few minutes: start the notebook's first cell at the beginning of the lecture. Versions shown are those used to make these slides.</aside>
+</section>
+
+<!-- 4 · Biostrings -->
+<section>
+  <div class="kicker">Sequences <span class="badge math">maths</span></div>
+  <h2>Biostrings: a genome as a string object</h2>
+  <div class="cols">
+    <div class="rcon"><span class="p">&gt;</span> library(Biostrings)
+<span class="p">&gt;</span> phix &lt;- readDNAStringSet("phiX174.fasta")[[1]]
+<span class="p">&gt;</span> letterFrequency(phix, c("A","C","G","T"))
+   A    C    G    T
+1291 1157 1254 1684
+<span class="p">&gt;</span> letterFrequency(phix, "GC", as.prob = TRUE)
+     G|C
+0.447642
+<span class="p">&gt;</span> reverseComplement(subseq(phix, 1, 30))
+  seq: AACTTCTGCGTCATGGAAGCGATAAAACTC
+<span class="p">&gt;</span> countPattern("CCGG", phix)
+[1] 5
+<span class="p">&gt;</span> matchPattern("GTTAAC", phix)      <span class="c"># HpaI sites</span>
+      start  end width
+  [1]    28   33     6 [GTTAAC]
+  [2]  1292 1297     6 [GTTAAC]
+  [3]  5022 5027     6 [GTTAAC]
+<span class="p">&gt;</span> dinucleotideFrequency(phix)[c("CG", "GC")]
+ CG  GC
+267 347</div>
+    <div class="small">
+      <ul>
+        <li>The sequence is stored once, efficiently; <code>subseq</code> takes a <b>view</b> into it, not a copy.</li>
+        <li>The same counts as Lecture 2.4 and 3.2: A 1,291, C 1,157, G 1,254, T 1,684.</li>
+        <li><code>countPattern</code> searches the <b>whole</b> genome, so the CCGG site split across a FASTA line (3.2) is found: <b>5</b>, not 4.</li>
+        <li>Also: <code>translate()</code>, <code>vmatchPattern()</code> over many reads, <code>readQualityScaledDNAStringSet()</code> for FASTQ.</li>
+      </ul>
+      <div class="callout q">CG is rarer than GC (267 vs 347). Observed/expected for CG? (Lecture 1.1)</div>
+    </div>
+  </div>
+  <aside class="notes">4 min. Real output. CpG o/e = 267 / (1157 × 1254 / 5385) ≈ 267 / 269.4 ≈ 0.99: no depletion in this phage. The DNAString object is the "string over the alphabet {A,C,G,T}" from Lecture 1.1, with methods attached.</aside>
+</section>
+
+<!-- 5 · Interval maths -->
+<section>
+  <div class="kicker">Intervals <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>When do two intervals overlap?</h2>
+  <div class="cols">
+    <div class="widget">
+      <div class="slider-row"><label>A start \(s_1\): <b id="a-s-v"></b></label><input type="range" id="a-s" min="1" max="60" value="10"></div>
+      <div class="slider-row"><label>A end \(e_1\): <b id="a-e-v"></b></label><input type="range" id="a-e" min="1" max="60" value="25"></div>
+      <div class="slider-row"><label>B start \(s_2\): <b id="b-s-v"></b></label><input type="range" id="b-s" min="1" max="60" value="20"></div>
+      <div class="slider-row"><label>B end \(e_2\): <b id="b-e-v"></b></label><input type="range" id="b-e" min="1" max="60" value="40"></div>
+      <svg id="ov-svg" viewBox="0 0 600 130" width="100%"></svg>
+      <div class="feedback" id="ov-fb"></div>
+    </div>
+    <div class="small">
+      <p style="margin-top:0">An interval \([s, e]\) has <b>width</b> \(e - s + 1\). Two intervals overlap exactly when</p>
+      $$s_1 \le e_2 \quad\text{and}\quad s_2 \le e_1$$
+      <p>and then the shared part is</p>
+      $$[\max(s_1,s_2),\ \min(e_1,e_2)]$$
+      <div class="callout">Check it by negation: they do <b>not</b> overlap when one ends before the other starts: \(e_1 &lt; s_2\) or \(e_2 &lt; s_1\). Negate with De Morgan's law and you get the rule above.</div>
+    </div>
+  </div>
+  <aside class="notes">4 min. Drag the sliders. Two comparisons decide overlap, however long the intervals are: this is why interval queries are fast. If an end slider goes below its start, the widget swaps them. Primer §47.</aside>
+</section>
+
+<!-- 6 · Interval algebra -->
+<section>
+  <div class="kicker">Interval algebra <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>reduce, gaps, coverage: set operations on ranges</h2>
+  <div class="widget">
+    <div class="rbtns" id="ir-btns"></div>
+    <svg id="ir-svg" viewBox="0 0 900 220" width="100%" style="max-height:240px"></svg>
+    <div class="rcon" id="ir-out" style="min-height:4em"></div>
+  </div>
+  <aside class="notes">5 min. x = IRanges(start = c(1, 5, 12), end = c(6, 8, 15)). All outputs are real IRanges output. reduce = union of the intervals, merged into disjoint pieces; gaps = the complement inside the range; coverage = for each position, how many intervals contain it: a step function, stored as runs (Rle). Primer §47.</aside>
+</section>
+
+<!-- 7 · Interval game -->
+<section data-results="board">
+  <div class="kicker">Game: interval algebra <span class="badge game">game</span></div>
+  <h2>Predict the ranges</h2>
+  <div id="ir-game" class="panel" style="max-width:1050px;margin:0 auto"></div>
+  <aside class="notes">4 min. Draw the intervals on a number line if needed.</aside>
+</section>
+
+<!-- 8 · GRanges -->
+<section>
+  <div class="kicker">Genomic ranges <span class="badge bio">practice</span></div>
+  <h2>GRanges: intervals that know their chromosome and strand</h2>
+  <div class="cols w60">
+    <div class="rcon"><span class="p">&gt;</span> library(rtracklayer)
+<span class="p">&gt;</span> gff &lt;- import("ecoli.gff.gz")          <span class="c"># the 3.2 annotation</span>
+<span class="p">&gt;</span> genes &lt;- gff[gff$type == "gene"]
+<span class="p">&gt;</span> length(genes)
+[1] 4506
+<span class="p">&gt;</span> genes[grepl("^lac", genes$Name), "Name"]
+GRanges object with 4 ranges and 1 metadata column:
+         seqnames        ranges strand |        Name
+            &lt;Rle&gt;     &lt;IRanges&gt;  &lt;Rle&gt; | &lt;character&gt;
+  [1] NC_000913.3 361249-361860      - |        lacA
+  [2] NC_000913.3 361926-363179      - |        lacY
+  [3] NC_000913.3 363231-366305      - |        lacZ
+  [4] NC_000913.3 366428-367510      - |        lacI</div>
+    <div class="small">
+      <p style="margin-top:0">A <b>GRanges</b> = sequence name + interval + strand + any number of metadata columns.</p>
+      <ul>
+        <li><code>start()</code>, <code>end()</code>, <code>width()</code>, <code>strand()</code> work on all ranges at once (vectorised, as in 3.4).</li>
+        <li><code>promoters(genes, upstream = 100)</code> gives the 100 bp before each gene, <b>respecting strand</b>.</li>
+        <li><code>import()</code> reads GFF, BED, GTF, bigWig…; <code>export()</code> writes them.</li>
+      </ul>
+      <div class="callout q">The lac genes are on the − strand: in which order does RNA polymerase read them?</div>
+    </div>
+  </div>
+  <aside class="notes">3 min. Real output. On the − strand transcription runs from high to low coordinates: lacZ, then lacY, then lacA, the textbook lacZYA order; lacI has its own promoter. For a − strand gene the "upstream" promoter is at higher coordinates, which promoters() handles.</aside>
+</section>
+
+<!-- 9 · Genome-scale answers -->
+<section>
+  <div class="kicker">Whole-genome questions in one line <span class="badge bio">biology</span> <span class="badge math">maths</span></div>
+  <h2>Four questions about E. coli, answered with ranges</h2>
+  <div class="cols">
+    <div class="rcon"><span class="p">&gt;</span> covered &lt;- reduce(genes, ignore.strand = TRUE)
+<span class="p">&gt;</span> sum(width(covered)) / 4641652
+[1] 0.8683273
+<span class="p">&gt;</span> gaps_ &lt;- gaps(covered)               <span class="c"># intergenic</span>
+<span class="p">&gt;</span> median(width(gaps_)); max(width(gaps_))
+[1] 99
+[1] 6174
+<span class="p">&gt;</span> ov &lt;- findOverlaps(genes, genes)     <span class="c"># pairs, each once</span>
+<span class="p">&gt;</span> length(ov)
+[1] 798
+<span class="p">&gt;</span> table(as.integer(coverage(genes)[[1]]))
+      0       1       2       3
+ 611155 4017173   13289      11</div>
+    <div class="small">
+      <table class="tbl"><tr><th>Question</th><th>Answer</th></tr>
+        <tr><td>What fraction of the genome is inside a gene?</td><td><b>86.8 %</b> (Lecture 1.3's "~86 % coding")</td></tr>
+        <tr><td>How far apart are neighbouring genes?</td><td>median gap <b>99 bp</b>; longest 6,174 bp</td></tr>
+        <tr><td>Do genes overlap?</td><td><b>798</b> pairs: 668 on the same strand, 130 opposite</td></tr>
+        <tr><td>How many genes cover each base?</td><td>0: 611,155 bp · 1: 4.0 Mb · 2: 13,289 bp · <b>3: 11 bp</b></td></tr></table>
+      <p>Bacterial genomes are packed: genes almost touch, and many overlap by a few bases (often the stop codon of one inside the start of the next).</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Real results from the notebook (overlap pairs computed with ignore.strand and each pair counted once; the code on the left is shortened). Coverage counts sum to 4,641,628, the end of the last gene. Eleven bases lie inside three genes at once. The longest gap (1,592,443–1,598,616) is not empty: it holds yneO, a 5.4 kb pseudogene, which GFF files as its own type, not 'gene'.</aside>
+</section>
+
+<!-- 10 · Counting reads per gene -->
+<section>
+  <div class="kicker">From reads to a count matrix <span class="badge math">maths</span></div>
+  <h2>findOverlaps: how RNA-seq reads become gene counts</h2>
+  <div class="cols">
+    <div class="small">
+      <svg viewBox="0 0 560 220" width="100%">
+        <g font-family="Inter, sans-serif" font-size="14">
+          <rect x="30" y="30" width="220" height="26" rx="5" fill="#6b4fd8"/><text x="140" y="48" text-anchor="middle" fill="#fff" font-weight="700">gene 1</text>
+          <rect x="320" y="30" width="190" height="26" rx="5" fill="#6b4fd8"/><text x="415" y="48" text-anchor="middle" fill="#fff" font-weight="700">gene 2</text>
+          <g fill="#e0a100"><rect x="40" y="80" width="60" height="10" rx="3"/><rect x="90" y="96" width="60" height="10" rx="3"/><rect x="170" y="80" width="60" height="10" rx="3"/><rect x="230" y="112" width="60" height="10" rx="3"/><rect x="340" y="80" width="60" height="10" rx="3"/><rect x="420" y="96" width="60" height="10" rx="3"/><rect x="270" y="140" width="40" height="10" rx="3"/></g>
+          <text x="140" y="180" text-anchor="middle">gene 1: 4 reads</text><text x="415" y="180" text-anchor="middle">gene 2: 2 reads</text><text x="290" y="205" text-anchor="middle" fill="#5b6475" font-size="12">one read touches nothing; one touches gene 1's edge</text>
+        </g>
+      </svg>
+      <p><code>countOverlaps(genes, reads)</code> → one number per gene. Do it for every sample and you have the <b>count matrix</b> of Lecture 1.2.</p>
+    </div>
+    <div class="small">
+      <p style="margin-top:0"><b>The cost</b> for \(n\) reads and \(m\) genes:</p>
+      <ul>
+        <li>Check every read against every gene: \(n \times m\). For 20 million reads and 60,000 human genes: \(1.2\times10^{12}\) checks.</li>
+        <li>Sort the intervals once and search (an <b>interval tree</b> or binary search): about \((n+m)\log m\), roughly \(3\times10^{8}\).</li>
+      </ul>
+      <div class="callout">Thousands of times faster: the difference between a coffee break and a month, as with sorting in 3.2.</div>
+    </div>
+  </div>
+  <aside class="notes">3 min. log2(60,000) ≈ 16, so (2×10^7 + 6×10^4) × 16 ≈ 3.2×10^8. Real counting tools (featureCounts, HTSeq, summarizeOverlaps) also decide what to do with reads that touch two genes. Primer §47.</aside>
+</section>
+
+<!-- 11 · SummarizedExperiment -->
+<section>
+  <div class="kicker">One object for a whole experiment <span class="badge bio">biology</span></div>
+  <h2>SummarizedExperiment: counts + gene info + sample info</h2>
+  <div class="cols">
+    <div class="rcon"><span class="p">&gt;</span> library(airway); data(airway)   <span class="c"># PRJNA229998 (Lecture 2.5)</span>
+<span class="p">&gt;</span> airway
+class: RangedSummarizedExperiment
+dim: 63677 8
+assays(1): counts
+rowData names(10): gene_id gene_name ...
+colnames(8): SRR1039508 SRR1039509 ... SRR1039521
+<span class="p">&gt;</span> colData(airway)[, c("cell", "dex")]
+              cell   dex
+SRR1039508  N61311 untrt
+SRR1039509  N61311   trt
+SRR1039512 N052611 untrt
+...
+<span class="p">&gt;</span> assay(airway)[1:2, 1:3]
+                SRR1039508 SRR1039509 SRR1039512
+ENSG00000000003        679        448        873
+ENSG00000000005          0          0          0</div>
+    <div class="small">
+      <table class="tbl se-grid" style="font-size:0.85em">
+        <tr><td></td><td style="background:#fff4d6"><b>colData</b>: one row per sample (cell line, treatment)</td></tr>
+        <tr><td style="background:#e3f6ea;width:35%"><b>rowRanges</b>: one GRanges per gene</td><td style="background:#e3dcff;height:4em"><b>assay</b>: counts matrix<br>63,677 genes × 8 samples</td></tr>
+      </table>
+      <p>The same study whose first read you decoded in Lecture 2.2. SRR1039508 has <b>20.6 million</b> reads assigned to genes (of 22.9 million pairs).</p>
+      <p>Subsetting keeps the three parts in step: <code>airway[, airway$dex == "trt"]</code> drops samples from the matrix <b>and</b> the sample table together.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. Real output from the airway package 1.30.0 (Himes et al. 2014). ENSG00000000003 is TSPAN6. This object goes straight into DESeq2 in Unit 10 (differential expression: dexamethasone vs untreated).</aside>
+</section>
+
+<!-- 12 · dplyr -->
+<section>
+  <div class="kicker">The tidyverse <span class="badge math">maths</span></div>
+  <h2>dplyr verbs, joined by the pipe <code>|&gt;</code></h2>
+  <div class="cols">
+    <div class="rcon"><span class="p">&gt;</span> library(dplyr)
+<span class="p">&gt;</span> genes |&gt;
+    filter(type == "gene") |&gt;
+    mutate(length = end - start + 1) |&gt;
+    group_by(biotype) |&gt;
+    summarise(n = n(), median_len = median(length)) |&gt;
+    arrange(desc(n))
+# A tibble: 5 × 3
+  biotype            n median_len
+  &lt;chr&gt;          &lt;int&gt;      &lt;dbl&gt;
+1 protein_coding  4290        825
+2 ncRNA            107        111
+3 tRNA              86         76
+4 rRNA              22       1542
+5 other              1        363</div>
+    <div class="small">
+      <table class="tbl"><tr><th>Verb</th><th>Does</th><th>Shell cousin (3.2)</th></tr>
+        <tr><td class="mono">filter</td><td>keep rows</td><td class="mono">grep, awk '$3=="gene"'</td></tr>
+        <tr><td class="mono">select</td><td>keep columns</td><td class="mono">cut</td></tr>
+        <tr><td class="mono">mutate</td><td>add a column</td><td class="mono">awk '{print $5-$4+1}'</td></tr>
+        <tr><td class="mono">arrange</td><td>sort rows</td><td class="mono">sort</td></tr>
+        <tr><td class="mono">group_by + summarise</td><td>one row per group</td><td class="mono">sort | uniq -c</td></tr></table>
+      <p><code>x |&gt; f()</code> means <code>f(x)</code>: the same function composition as the shell pipe.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. Real output on the E. coli annotation. The ideas of 3.2 (pipes, counting) carry over directly; R for Data Science ch. 3 covers these verbs.</aside>
+</section>
+
+<!-- 13 · Which package -->
+<section data-results="board">
+  <div class="kicker">Game: which package? <span class="badge game">game</span></div>
+  <h2>Pick the right tool</h2>
+  <div id="pkg-game" class="panel" style="max-width:1050px;margin:0 auto"></div>
+  <aside class="notes">4 min.</aside>
+</section>
+
+<!-- 14 · Quiz -->
+<section>
+  <div class="kicker">Exit quiz <span class="badge game">game</span></div>
+  <h2>Four questions</h2>
+  <div class="cols">
+    <div class="panel" id="q1"></div><div class="panel" id="q2"></div>
+    <div class="panel" id="q3"></div><div class="panel" id="q4"></div>
+  </div>
+</section>
+
+<!-- 15 · Unit wrap-up -->
+<section>
+  <div class="kicker">End of Unit 3</div>
+  <h2>Unit 3 in one slide</h2>
+  <table class="tbl" style="font-size:0.52em">
+    <tr><th>Lecture</th><th>Practice</th><th>Maths</th></tr>
+    <tr><td>3.1</td><td>shell, paths, files, wildcards</td><td>rooted trees (\(n-1\) edges), patterns as sets</td></tr>
+    <tr><td>3.2</td><td>grep, cut, sort, uniq, awk, pipes</td><td>function composition, frequency tables, \(n\log n\) sorting</td></tr>
+    <tr><td>3.3</td><td>processes, permissions, scripts, installing</td><td>octal bits, Boolean logic, Amdahl's law, DAGs</td></tr>
+    <tr><td>3.4</td><td>R vectors, indexing, data frames, ggplot2</td><td>element-wise operations, indicator functions, mean vs median</td></tr>
+    <tr><td>3.5</td><td>Biostrings, GenomicRanges, SummarizedExperiment, dplyr</td><td>interval algebra, coverage as a step function, query cost</td></tr>
+  </table>
+  <div class="cols small">
+    <div class="panel"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.5_bioconductor.ipynb" target="_blank">3.5_bioconductor.ipynb</a><br>Biostrings on φX174, GenomicRanges on the E. coli genome, the airway SummarizedExperiment.</div>
+    <div class="panel"><b>Reading:</b> Akalin, <i>Computational Genomics with R</i>, ch. 6 (genomic intervals) · Bioconductor vignettes for Biostrings and GenomicRanges.<br><b>Next:</b> Unit 4, EMBOSS, HPC and the wet lab.</div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/math/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="../assets/js/live.js"></script>
+<script src="../assets/js/course.js"></script>
+<script>
+CG.initDeck();
+var $ = function (id) { return document.getElementById(id); };
+$('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
+
+CG.mcq($('warm'), { id: 'warm', q: 'Shared bases?', options: ['no overlap', '50 bp', '51 bp', '100 bp'], answer: 2,
+  explain: 'Bases 150 to 200 inclusive: 200 − 150 + 1 = 51.' });
+
+// ---------- Overlap widget ----------
+(function () {
+  function draw() {
+    var s1 = +$('a-s').value, e1 = +$('a-e').value, s2 = +$('b-s').value, e2 = +$('b-e').value;
+    if (e1 < s1) { var t = s1; s1 = e1; e1 = t; } if (e2 < s2) { t = s2; s2 = e2; e2 = t; }
+    $('a-s-v').textContent = s1; $('a-e-v').textContent = e1; $('b-s-v').textContent = s2; $('b-e-v').textContent = e2;
+    var svg = $('ov-svg'); svg.innerHTML = '';
+    var X = function (v) { return 20 + (v - 1) / 60 * 560; };
+    CG.svgEl('line', { x1: 20, y1: 118, x2: 580, y2: 118, stroke: '#9aa3b2' }, svg);
+    [1, 10, 20, 30, 40, 50, 60].forEach(function (v) { CG.svgText(svg, X(v), 130, String(v), { 'text-anchor': 'middle', 'font-size': 11, fill: '#5b6475' }); });
+    CG.svgEl('rect', { x: X(s1), y: 12, width: X(e1 + 1) - X(s1), height: 28, rx: 5, fill: '#6b4fd8' }, svg);
+    CG.svgText(svg, X(s1) + 6, 31, 'A  width ' + (e1 - s1 + 1), { fill: '#fff', 'font-size': 13, 'font-weight': 700 });
+    CG.svgEl('rect', { x: X(s2), y: 50, width: X(e2 + 1) - X(s2), height: 28, rx: 5, fill: '#e0a100' }, svg);
+    CG.svgText(svg, X(s2) + 6, 69, 'B  width ' + (e2 - s2 + 1), { fill: '#fff', 'font-size': 13, 'font-weight': 700 });
+    var ov = s1 <= e2 && s2 <= e1, fb = $('ov-fb');
+    if (ov) {
+      var a = Math.max(s1, s2), b = Math.min(e1, e2);
+      CG.svgEl('rect', { x: X(a), y: 86, width: X(b + 1) - X(a), height: 18, rx: 4, fill: '#2e9e5b' }, svg);
+      fb.className = 'feedback ok';
+      fb.innerHTML = s1 + ' ≤ ' + e2 + ' ✓ and ' + s2 + ' ≤ ' + e1 + ' ✓ → overlap [' + a + ', ' + b + '], width ' + (b - a + 1);
+    } else {
+      fb.className = 'feedback no';
+      fb.innerHTML = (s1 <= e2 ? s1 + ' ≤ ' + e2 + ' ✓' : s1 + ' ≤ ' + e2 + ' ✗') + ' and ' + (s2 <= e1 ? s2 + ' ≤ ' + e1 + ' ✓' : s2 + ' ≤ ' + e1 + ' ✗') + ' → no overlap';
+    }
+  }
+  ['a-s', 'a-e', 'b-s', 'b-e'].forEach(function (id) { $(id).addEventListener('input', draw); }); draw();
+})();
+
+// ---------- Interval algebra (real IRanges output) ----------
+(function () {
+  var x = [[1, 6], [5, 8], [12, 15]];
+  var ops = {
+    'x': { show: x, out: 'IRanges object with 3 ranges and 0 metadata columns:\n          start       end     width\n      <integer> <integer> <integer>\n  [1]         1         6         6\n  [2]         5         8         4\n  [3]        12        15         4' },
+    'reduce(x)': { show: [[1, 8], [12, 15]], col: '#2e9e5b', out: 'IRanges object with 2 ranges and 0 metadata columns:\n          start       end     width\n  [1]         1         8         8\n  [2]        12        15         4' },
+    'gaps(x)': { show: [[9, 11]], col: '#d0453f', out: 'IRanges object with 1 range and 0 metadata columns:\n          start       end     width\n  [1]         9        11         3' },
+    'coverage(x)': { cov: [1, 1, 1, 1, 2, 2, 1, 1, 0, 0, 0, 1, 1, 1, 1], out: 'integer-Rle of length 15 with 5 runs\n  Lengths: 4 2 2 3 4\n  Values : 1 2 1 0 1' },
+    'width(x)': { show: x, out: '[1] 6 4 4' },
+    'intersect(x[1], x[2])': { show: [[5, 6]], col: '#e0a100', out: 'IRanges object with 1 range and 0 metadata columns:\n          start       end     width\n  [1]         5         6         2' }
+  };
+  var box = $('ir-btns');
+  Object.keys(ops).forEach(function (k) {
+    var b = document.createElement('button'); b.textContent = k; b.onclick = function () { show(k); }; box.appendChild(b);
+  });
+  function show(k) {
+    box.querySelectorAll('button').forEach(function (b) { b.classList.toggle('chosen', b.textContent === k); });
+    var o = ops[k], svg = $('ir-svg'); svg.innerHTML = '';
+    var X = function (v) { return 40 + (v - 1) / 16 * 820; };
+    CG.svgEl('line', { x1: 30, y1: 190, x2: 880, y2: 190, stroke: '#9aa3b2' }, svg);
+    for (var v = 1; v <= 16; v++) CG.svgText(svg, X(v) + 820 / 32, 208, String(v), { 'text-anchor': 'middle', 'font-size': 12, fill: '#5b6475' });
+    x.forEach(function (r, i) {
+      CG.svgEl('rect', { x: X(r[0]), y: 12 + i * 26, width: X(r[1] + 1) - X(r[0]), height: 20, rx: 4, fill: '#e3dcff', stroke: '#6b4fd8' }, svg);
+      CG.svgText(svg, X(r[0]) + 6, 27 + i * 26, 'x[' + (i + 1) + '] = [' + r[0] + ', ' + r[1] + ']', { 'font-size': 12 });
+    });
+    if (o.cov) {
+      var w = 820 / 16, d = '';
+      o.cov.forEach(function (c, i) { var y = 180 - c * 30; d += (i ? 'L' : 'M') + X(i + 1) + ',' + y + 'L' + (X(i + 1) + w) + ',' + y; });
+      CG.svgEl('path', { d: d, fill: 'none', stroke: '#6b4fd8', 'stroke-width': 3 }, svg);
+      [0, 1, 2].forEach(function (c) { CG.svgText(svg, 24, 184 - c * 30, String(c), { 'font-size': 12, fill: '#5b6475', 'text-anchor': 'end' }); });
+    } else if (o.col) {
+      o.show.forEach(function (r) {
+        CG.svgEl('rect', { x: X(r[0]), y: 110, width: X(r[1] + 1) - X(r[0]), height: 24, rx: 4, fill: o.col }, svg);
+        CG.svgText(svg, X(r[0]) + 6, 127, '[' + r[0] + ', ' + r[1] + ']', { 'font-size': 13, fill: '#fff', 'font-weight': 700 });
+      });
+    }
+    $('ir-out').innerHTML = '<span class="p">&gt;</span> ' + k + '\n' + o.out.replace(/</g, '&lt;');
+  }
+  show('x');
+})();
+
+CG.cardGame($('ir-game'), [
+  { html: 'reduce( [1,10], [8,20], [30,40] )', options: ['[1,20] [30,40]', '[1,40]', '[8,10]'], answer: 0, explain: '[1,10] and [8,20] overlap and merge; [30,40] stays separate.' },
+  { html: 'gaps of [1,20], [30,40] within 1–50', options: ['[21,29] [41,50]', '[20,30] [40,50]', '[21,29]'], answer: 0, explain: 'Everything not covered: 21–29 and 41–50.' },
+  { html: 'width of [337, 2799]', options: ['2462', '2463', '2799'], answer: 1, explain: 'e − s + 1 (thrA again).' },
+  { html: 'Do [100,200] and [201,300] overlap?', options: ['yes, by 1 bp', 'no: they are adjacent', 'yes, by 0 bp'], answer: 1, explain: '201 ≤ 200 is false. Adjacent, not overlapping; reduce() would still merge them into [100,300].' },
+  { html: 'coverage of [1,5] and [3,8] at position 4', options: ['0', '1', '2'], answer: 2, explain: 'Position 4 is inside both.' },
+  { html: 'Fraction of [1,100] covered by [1,30], [20,50]', options: ['50 %', '80 %', '30 %'], answer: 0, explain: 'reduce gives [1,50]: 50 of 100 bases.' }
+], { id: 'ir', label: 'Interval algebra' });
+
+CG.cardGame($('pkg-game'), [
+  { html: 'Count CCGG sites in a genome FASTA', options: ['Biostrings', 'ggplot2', 'GenomicRanges'], answer: 0, explain: 'countPattern on a DNAString.' },
+  { html: 'Read a GFF annotation file into R', options: ['readr only', 'rtracklayer::import', 'Biostrings'], answer: 1, explain: 'import() returns a GRanges with all attributes as columns.' },
+  { html: 'Which genes overlap a list of ChIP-seq peaks?', options: ['GenomicRanges::findOverlaps', 'dplyr::filter', 'Biostrings::translate'], answer: 0, explain: 'Interval overlap between two GRanges.' },
+  { html: 'Keep counts, gene info and sample info together', options: ['a list of data frames', 'SummarizedExperiment', 'a CSV file'], answer: 1, explain: 'Subsetting keeps all three parts in step.' },
+  { html: 'Median gene length per biotype', options: ['dplyr group_by + summarise', 'GenomicRanges::reduce', 'Biostrings::letterFrequency'], answer: 0, explain: 'Split by group, summarise each group.' },
+  { html: 'Install DESeq2 (a Bioconductor package)', options: ['install.packages("DESeq2")', 'BiocManager::install("DESeq2")', 'apt install DESeq2'], answer: 1, explain: 'Bioconductor packages come through BiocManager.' }
+], { id: 'pkg', label: 'Which package' });
+
+// ---------- Quiz ----------
+CG.mcq($('q1'), { id: 'quiz1', q: '1. Intervals [s₁,e₁] and [s₂,e₂] overlap when…',
+  options: ['s₁ ≤ e₂ and s₂ ≤ e₁', 's₁ = s₂', 'e₁ ≤ e₂'], answer: 0, explain: 'Neither ends before the other starts.' });
+CG.mcq($('q2'), { id: 'quiz2', q: '2. <code>reduce()</code> on overlapping genes gives…',
+  options: ['their union as disjoint regions', 'only the shared parts', 'the gaps between them'], answer: 0, explain: 'reduce = union, merged.' });
+CG.mcq($('q3'), { id: 'quiz3', q: '3. Genes cover 86.8 % of E. coli. What fraction is intergenic?',
+  options: ['13.2 %', '86.8 %', '50 %'], answer: 0, explain: 'The gaps are the complement.' });
+CG.mcq($('q4'), { id: 'quiz4', q: '4. Bioconductor packages are installed with…',
+  options: ['BiocManager::install()', 'library()', 'sudo apt'], answer: 0, explain: 'library() only loads an installed package.' });
+</script>
+</body>
+</html>

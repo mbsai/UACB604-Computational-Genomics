@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3.1 The Command Line</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<link rel="stylesheet" href="../assets/css/course.css">
+<style>
+  .race { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35em; }
+  .race button { font-family: var(--r-code-font); font-size: 0.42em; padding: 0.45em 0.3em; border-radius: 8px; border: 2px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); }
+  .race button.done { border-color: var(--good); background: #e3f6ea; color: #1f7a45; }
+  .anat { font-family: var(--r-code-font); font-size: 1.15em; display: flex; gap: 0.5em; justify-content: center; align-items: flex-start; }
+  .anat > div { text-align: center; }
+  .anat .tok { display: block; padding: 0.15em 0.4em; border-radius: 8px; }
+  .anat .lab { display: block; font-family: Inter, sans-serif; font-size: 0.42em; font-weight: 600; margin-top: 0.4em; color: var(--muted); }
+  .t-cmd { background: #e3dcff; } .t-opt { background: #fff4d6; } .t-arg { background: #e3f6ea; } .t-pr { background: #e9ecf2; }
+  .ptree { font-family: var(--r-code-font); font-size: 0.5em; line-height: 1.55; }
+  .ptree .n { cursor: pointer; padding: 0 0.35em; border-radius: 5px; white-space: nowrap; display: inline-block; }
+  .ptree .n:hover { background: #f1eefe; }
+  .ptree .n.cwd { background: #6b4fd8; color: #fff; }
+  .ptree .n.hit { background: #ffd479; }
+  .ptree .n.walk { box-shadow: inset 0 0 0 2px #e0a100; }
+  .walklist { font-family: var(--r-code-font); font-size: 0.48em; color: var(--muted); min-height: 1.4em; }
+  .globfiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em 1em; font-family: var(--r-code-font); font-size: 0.48em; }
+  .globfiles span { padding: 0.1em 0.4em; border-radius: 5px; color: var(--muted); }
+  .globfiles span.on { background: #e3f6ea; color: #1f7a45; font-weight: 700; }
+  .c-card { font-family: var(--r-code-font); font-size: 0.95em; min-height: 2.6em; }
+  .c-opts button { font-family: var(--r-code-font); font-size: 0.8em; }
+  .cmdtbl td:first-child { font-family: var(--r-code-font); font-weight: 700; white-space: nowrap; }
+  .cmdtbl td:nth-child(3) { font-family: var(--r-code-font); }
+  .small .tbl, .small table.tbl { font-size: 0.9em; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- 1 · Title -->
+<section class="title-slide">
+  <div class="course">UACB-604 · Computational Genomics · Lecture 3.1</div>
+  <h1>The command line:<br>files as a tree</h1>
+  <div class="dna-strip" id="title-dna"></div>
+  <p class="muted small">shell · commands · paths · navigation · wildcards</p>
+  <aside class="notes">45–50 min. Unit 3 starts the practical toolkit. Students need laptops; slide 9 is a scored mission game in the practice terminal. Maths: trees and paths, patterns as sets.</aside>
+</section>
+
+<!-- 2 · Why a command line -->
+<section>
+  <div class="kicker">Warm-up <span class="badge game">race</span></div>
+  <h2>Rename 12 sequencing files, by hand</h2>
+  <div class="cols">
+    <div>
+      <p class="small" style="margin:0 0 0.3em">Real runs of PRJNA229998 (Lecture 2.5). Click every file to give it a readable name. The clock starts at your first click.</p>
+      <div class="race" id="race"></div>
+      <p class="small" id="race-out" style="margin:0.4em 0 0;min-height:2.6em"></p>
+    </div>
+    <div class="small">
+      <div class="callout">By hand, effort grows with the number of files: \(n\) files, about \(n\) times the work. A command costs the same for 12 files or 12,000.</div>
+      <pre class="file" style="font-size:0.75em">for f in SRR*_1.fastq.gz; do
+  mv "$f" "$(grep ${f%_1*} names.tsv | cut -f2)_R1.fastq.gz"
+done</pre>
+      <p>And most genomics software has no buttons at all: samtools, BLAST, assemblers and aligners are run by typing commands, often on Linux servers.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Let them race; most take 20–40 s for 12 files. The widget extrapolates to 2,000 files. Do not explain the loop yet: "by the end of Unit 3 you can read this line".</aside>
+</section>
+
+<!-- 3 · Anatomy -->
+<section>
+  <div class="kicker">The basics <span class="badge bio">practice</span></div>
+  <h2>Anatomy of a command</h2>
+  <div class="anat">
+    <div><span class="tok t-pr">student@uacb604:~/project$</span><span class="lab">prompt: who @ which computer : where you are, then $</span></div>
+  </div>
+  <div class="anat">
+    <div><span class="tok t-cmd">ls</span><span class="lab">command<br>(a program)</span></div>
+    <div><span class="tok t-opt">-l</span><span class="lab">option<br>(long format)</span></div>
+    <div><span class="tok t-opt">-h</span><span class="lab">option<br>(human sizes)</span></div>
+    <div><span class="tok t-arg">data/reads</span><span class="lab">argument<br>(what to act on)</span></div>
+  </div>
+  <div class="cols small">
+    <div class="panel"><b>Rules</b>
+      <ul><li><b>Spaces</b> separate the words; a file name with spaces needs quotes.</li>
+      <li>Everything is <b>case-sensitive</b>: <code>Data</code> ≠ <code>data</code>.</li>
+      <li>Options start with <code>-</code>; short ones can be combined: <code>-lh</code> = <code>-l -h</code>.</li></ul></div>
+    <div class="panel"><b>The shell</b> is the program that reads your line, finds the command and runs it. The usual one is <b>bash</b>. Silence after a command usually means <b>success</b>.</div>
+  </div>
+  <aside class="notes">3 min. Point out the prompt: ~ means the home folder. "No news is good news" is the Unix convention.</aside>
+</section>
+
+<!-- 4 · Tree -->
+<section>
+  <div class="kicker">Files are a tree <span class="badge math">maths</span></div>
+  <h2>The file system is a rooted tree</h2>
+  <div class="cols w60">
+    <svg viewBox="0 0 640 380" width="100%" id="tree-svg"></svg>
+    <div class="small">
+      <ul>
+        <li><b>Root</b> <code>/</code>: the one node with no parent.</li>
+        <li>Every other node (folder or file) has <b>exactly one parent</b>. Files are <b>leaves</b>.</li>
+        <li>A <b>path</b> is the walk from the root: <code>/home/student/project/data</code>.</li>
+        <li>In a tree there is <b>exactly one</b> path between any two nodes, so a path names a file uniquely.</li>
+      </ul>
+      <div class="callout q">A tree with \(n\) nodes has exactly \(n-1\) edges. Count them on the picture.</div>
+    </div>
+  </div>
+  <aside class="notes">4 min. The picture has 14 nodes and 13 edges (every node except the root has one edge to its parent). Same graph idea as the KEGG slide in 1.5, but simpler: no cycles.</aside>
+</section>
+
+<!-- 5 · Paths -->
+<section>
+  <div class="kicker">Absolute and relative <span class="badge math">interactive</span></div>
+  <h2>Where does a path lead?</h2>
+  <div class="cols">
+    <div class="widget">
+      <p class="small" style="margin:0">Click a folder to stand there (purple). Then type a path.</p>
+      <div class="ptree" id="ptree"></div>
+    </div>
+    <div class="small">
+      <p style="margin-top:0"><input id="path-in" type="text" value="reads/SRR41113426_1.fastq" style="width:100%;font-family:var(--r-code-font)"></p>
+      <div class="walklist" id="walk"></div>
+      <div class="feedback" id="path-fb"></div>
+      <table class="tbl"><tr><th>Symbol</th><th>Means</th></tr>
+        <tr><td class="mono">/</td><td>the root (when it starts a path)</td></tr>
+        <tr><td class="mono">.</td><td>here</td></tr>
+        <tr><td class="mono">..</td><td>one step up, to the parent</td></tr>
+        <tr><td class="mono">~</td><td>your home folder</td></tr></table>
+      <p><b>Absolute</b> paths start at <code>/</code> and work from anywhere. <b>Relative</b> paths start where you stand.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Start: standing in data, reads/SRR41113426_1.fastq works. Then change it to ../reads/SRR41113426_1.fastq: error, because there is no reads folder in project. Then try ../results, ~/project/results, ../../.., /tmp. Click another folder to stand somewhere else. Each .. is one step towards the root.</aside>
+</section>
+
+<!-- 6 · Path game -->
+<section data-results="board">
+  <div class="kicker">Game: where do I end up? <span class="badge game">game</span></div>
+  <h2>Follow the path</h2>
+  <div id="path-game" class="panel" style="max-width:1050px;margin:0 auto"></div>
+  <aside class="notes">4 min. Six cards. Use the tree on the previous slide if they get stuck.</aside>
+</section>
+
+<!-- 7 · Core commands -->
+<section>
+  <div class="kicker">Survival kit <span class="badge bio">practice</span></div>
+  <h2>Twelve commands to move and manage files</h2>
+  <table class="tbl cmdtbl" style="font-size:0.5em">
+    <tr><th>Command</th><th>What it does</th><th>Example</th></tr>
+    <tr><td>pwd</td><td>print working directory: where am I?</td><td>pwd</td></tr>
+    <tr><td>ls</td><td>list files (<code>-l</code> details, <code>-h</code> sizes, <code>-a</code> hidden)</td><td>ls -lh data/reads</td></tr>
+    <tr><td>cd</td><td>change directory (<code>cd ..</code> up, <code>cd ~</code> home, <code>cd -</code> back)</td><td>cd data/reads</td></tr>
+    <tr><td>mkdir</td><td>make a folder (<code>-p</code>: with its parents)</td><td>mkdir -p results/qc</td></tr>
+    <tr><td>touch</td><td>create an empty file</td><td>touch notes.txt</td></tr>
+    <tr><td>cp</td><td>copy (<code>-r</code> for folders)</td><td>cp data/phiX174.fasta results/</td></tr>
+    <tr><td>mv</td><td>move <b>or</b> rename</td><td>mv results/phiX174.fasta results/phix.fa</td></tr>
+    <tr><td>rm</td><td>remove (<code>-r</code> folders). <b>No recycle bin.</b></td><td>rm results/phix.fa</td></tr>
+    <tr><td>cat</td><td>print a whole file</td><td>cat README.txt</td></tr>
+    <tr><td>less</td><td>page through a big file (q to quit)</td><td>less data/ecoli_mg1655.gff</td></tr>
+    <tr><td>head / tail</td><td>first / last lines (<code>-n 5</code>)</td><td>head -n 4 data/reads/SRR41113426_1.fastq</td></tr>
+  </table>
+  <p class="small" style="text-align:center">Names are abbreviations: <b>l</b>i<b>s</b>t, <b>c</b>hange <b>d</b>irectory, <b>m</b>a<b>k</b>e <b>dir</b>ectory, <b>c</b>o<b>p</b>y, <b>m</b>o<b>v</b>e, <b>r</b>e<b>m</b>ove.</p>
+  <aside class="notes">3 min. Stress rm: deleted means gone. Real servers have no undo. mv both moves and renames: renaming is moving to a new name in the same folder.</aside>
+</section>
+
+<!-- 8 · Free practice -->
+<section>
+  <div class="kicker">Try it <span class="badge math">interactive</span></div>
+  <h2>A practice terminal with real files</h2>
+  <div id="sh-free"></div>
+  <p class="tiny" style="text-align:center;margin:0.3em 0 0">Real data: φX174 genome (NC_001422.1), first 50 read pairs of SRR41113426, E. coli K-12 annotation (GCF_000005845.2). Try <code>ls -lh data</code>, <code>head -n 4 data/reads/SRR41113426_1.fastq</code>, <code>cd ..</code>, <code>help</code>. The tree on the right follows you.</p>
+  <aside class="notes">4 min free play. Everything runs in the browser; nothing on their laptop changes. Encourage mistakes: typos give "command not found (did you mean...)". Tab completes names, ↑ recalls earlier commands.</aside>
+</section>
+
+<!-- 9 · Missions -->
+<section data-results="board">
+  <div class="kicker">Game: eight missions <span class="badge game">game</span></div>
+  <h2>Organise a genomics project</h2>
+  <div id="sh-missions"></div>
+  <aside class="notes">8 min. Each mission is checked automatically and scores on the board (press L). "skip" counts as wrong. Answers in the teacher notes.</aside>
+</section>
+
+<!-- 10 · Globs -->
+<section>
+  <div class="kicker">Wildcards <span class="badge math">maths</span> <span class="badge math">interactive</span></div>
+  <h2>A wildcard pattern describes a set of names</h2>
+  <div class="cols">
+    <div class="widget">
+      <p class="small" style="margin:0"><b>Pattern:</b> <input id="glob-in" type="text" value="*_1.fastq.gz" style="width:60%;font-family:var(--r-code-font)"> <b id="glob-n"></b></p>
+      <div class="globfiles" id="glob-files" style="margin-top:0.4em"></div>
+    </div>
+    <div class="small">
+      <table class="tbl"><tr><th>Symbol</th><th>Matches</th></tr>
+        <tr><td class="mono">*</td><td>any string, including the empty one</td></tr>
+        <tr><td class="mono">?</td><td>exactly one character</td></tr>
+        <tr><td class="mono">[12]</td><td>one character from the set {1, 2}</td></tr>
+        <tr><td class="mono">[0-9]</td><td>one character in the range</td></tr></table>
+      <p>The <b>shell</b> expands the pattern into the list of matching names before the command runs: <code>ls *.md5</code> becomes <code>ls SRR1039508.md5 SRR1039509.md5</code>.</p>
+      <div class="callout q">A pattern \(P\) picks out the subset \(\{\,f \in \text{files} : f \text{ matches } P\,\}\). Combining patterns = union of sets.</div>
+    </div>
+  </div>
+  <aside class="notes">4 min. Try: *.gz, SRR103950?_*, *_[12].fastq.gz, SRR10395[01]*, README*. Ask what * alone matches (everything that does not start with a dot). Globs are simpler than regular expressions (primer §24): * here means "any string", not "repeat".</aside>
+</section>
+
+<!-- 11 · Glob game -->
+<section data-results="board">
+  <div class="kicker">Game: which files match? <span class="badge game">game</span></div>
+  <h2>Predict the wildcard</h2>
+  <div id="glob-game" class="panel" style="max-width:1050px;margin:0 auto"></div>
+  <aside class="notes">4 min. Same 12 file names as the previous slide.</aside>
+</section>
+
+<!-- 12 · Survival -->
+<section>
+  <div class="kicker">Working comfortably <span class="badge bio">practice</span></div>
+  <h2>Five habits and where to find a terminal</h2>
+  <div class="cols">
+    <div class="panel small">
+      <h3>Habits that save hours</h3>
+      <ul>
+        <li><b>Tab</b> completes names: fewer typos.</li>
+        <li><b>↑</b> recalls earlier commands; <code>history</code> lists them.</li>
+        <li><b>Ctrl+C</b> stops a running command.</li>
+        <li><code>man ls</code> or <code>ls --help</code>: the manual.</li>
+        <li>Read the error: <code>No such file or directory</code> usually means a wrong path or you are in the wrong folder (<code>pwd</code>!).</li>
+      </ul>
+    </div>
+    <div class="panel small">
+      <h3>Where to get a real terminal</h3>
+      <ul>
+        <li><b>macOS:</b> the Terminal app (zsh, very close to bash).</li>
+        <li><b>Windows:</b> WSL, Windows Subsystem for Linux (installs Ubuntu).</li>
+        <li><b>Google Colab:</b> start a line with <code>!</code>, or a cell with <code>%%bash</code>. Today's notebook.</li>
+        <li><b>A server:</b> <code>ssh username@server</code>, the usual home of big genomics jobs (Unit 4).</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">2 min. If anyone has Windows, WSL is the recommendation for later units.</aside>
+</section>
+
+<!-- 13 · Quiz -->
+<section>
+  <div class="kicker">Exit quiz <span class="badge game">game</span></div>
+  <h2>Four questions</h2>
+  <div class="cols">
+    <div class="panel" id="q1"></div><div class="panel" id="q2"></div>
+    <div class="panel" id="q3"></div><div class="panel" id="q4"></div>
+  </div>
+</section>
+
+<!-- 14 · Wrap-up -->
+<section>
+  <div class="kicker">Wrap-up</div>
+  <h2>Today in one slide</h2>
+  <ul class="small">
+    <li>A command = program + options + arguments; the shell runs it.</li>
+    <li>Folders and files form a rooted tree: one parent each, \(n\) nodes and \(n-1\) edges, one path per file.</li>
+    <li>Absolute paths start at <code>/</code>; relative paths start here; <code>..</code> is one step up.</li>
+    <li><code>pwd ls cd mkdir cp mv rm cat less head tail</code> manage a project.</li>
+    <li>Wildcards describe sets of names; the shell expands them before the command runs.</li>
+  </ul>
+  <div class="cols small">
+    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.1_command_line_basics.ipynb" target="_blank">3.1_command_line_basics.ipynb</a><br>Build a real project folder, download φX174, reads and E. coli annotation, navigate and tidy it.</div>
+    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 3 (remedial Unix shell) and ch. 2 (project organisation).<br><b>Next:</b> Lecture 3.2, text processing with pipes.</div>
+  </div>
+</section>
+
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/math/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="../assets/js/live.js"></script>
+<script src="../assets/js/course.js"></script>
+<script src="../assets/js/minishell.js"></script>
+<script src="../assets/data/unit3_files.js"></script>
+<script>
+CG.initDeck();
+var $ = function (id) { return document.getElementById(id); };
+$('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
+
+// ---------- Race ----------
+(function () {
+  var runs = [['SRR1039508','N61311_untreated'],['SRR1039509','N61311_dex'],['SRR1039510','N61311_alb'],['SRR1039511','N61311_alb_dex'],
+              ['SRR1039512','N052611_untreated'],['SRR1039513','N052611_dex'],['SRR1039514','N052611_alb'],['SRR1039515','N052611_alb_dex'],
+              ['SRR1039516','N080611_untreated'],['SRR1039517','N080611_dex'],['SRR1039518','N080611_alb'],['SRR1039519','N080611_alb_dex']];
+  var t0 = null, left = runs.length;
+  runs.forEach(function (r) {
+    var b = document.createElement('button'); b.textContent = r[0] + '_1.fastq.gz';
+    b.onclick = function () {
+      if (b.classList.contains('done')) return;
+      if (!t0) t0 = Date.now();
+      b.classList.add('done'); b.textContent = r[1] + '_R1.fastq.gz';
+      if (--left === 0) {
+        var s = (Date.now() - t0) / 1000;
+        $('race-out').innerHTML = '⏱ <b>' + s.toFixed(1) + ' s</b> for 12 files. At that speed, 2,000 files take about <b>' + Math.round(s / 12 * 2000 / 60) + ' minutes</b>, with no record of what you did. The loop on the right: one line, any number of files.';
+      }
+    };
+    $('race').appendChild(b);
+  });
+})();
+
+// ---------- Tree picture ----------
+(function () {
+  var svg = $('tree-svg');
+  var N = [ // id, label, x, y, parent
+    ['r', '/', 320, 26], ['home', 'home', 200, 90, 'r'], ['tmp', 'tmp', 360, 90, 'r'], ['usr', 'usr', 480, 90, 'r'],
+    ['stu', 'student', 200, 154, 'home'], ['bin', 'bin', 480, 154, 'usr'], ['proj', 'project', 200, 218, 'stu'],
+    ['data', 'data', 90, 282, 'proj'], ['res', 'results', 250, 282, 'proj'], ['readme', 'README.txt', 380, 282, 'proj'],
+    ['reads', 'reads', 40, 346, 'data'], ['phix', 'phiX174.fasta', 150, 346, 'data'], ['gff', 'ecoli_mg1655.gff', 300, 346, 'data'], ['ls', 'ls', 480, 218, 'bin']
+  ];
+  var pos = {};
+  N.forEach(function (n) { pos[n[0]] = n; });
+  N.forEach(function (n) { if (n[4]) CG.svgEl('line', { x1: pos[n[4]][2], y1: pos[n[4]][3] + 12, x2: n[2], y2: n[3] - 12, stroke: '#9aa3b2', 'stroke-width': 2 }, svg); });
+  N.forEach(function (n) {
+    var leaf = /\./.test(n[1]) || n[0] === 'ls';
+    var w = Math.max(40, n[1].length * 8.6 + 18);
+    CG.svgEl('rect', { x: n[2] - w / 2, y: n[3] - 13, width: w, height: 26, rx: leaf ? 4 : 13, fill: n[0] === 'r' ? '#6b4fd8' : leaf ? '#fff' : '#e3dcff', stroke: leaf ? '#9aa3b2' : '#6b4fd8' }, svg);
+    CG.svgText(svg, n[2], n[3] + 5, n[1], { 'text-anchor': 'middle', 'font-size': 14, fill: n[0] === 'r' ? '#fff' : '#1d2433', 'font-family': 'monospace' });
+  });
+  CG.svgText(svg, 560, 300, 'folder', { 'font-size': 13, fill: '#6b4fd8' }); CG.svgEl('rect', { x: 520, y: 288, width: 30, height: 16, rx: 8, fill: '#e3dcff', stroke: '#6b4fd8' }, svg);
+  CG.svgText(svg, 560, 330, 'file (leaf)', { 'font-size': 13, fill: '#5b6475' }); CG.svgEl('rect', { x: 520, y: 318, width: 30, height: 16, rx: 3, fill: '#fff', stroke: '#9aa3b2' }, svg);
+})();
+
+// ---------- Path resolver ----------
+(function () {
+  var T = { '/': ['home/', 'tmp/', 'usr/'], '/home': ['student/'], '/home/student': ['project/'],
+    '/home/student/project': ['data/', 'results/', 'README.txt'], '/home/student/project/data': ['reads/', 'phiX174.fasta', 'ecoli_mg1655.gff'],
+    '/home/student/project/data/reads': ['SRR41113426_1.fastq', 'SRR41113426_2.fastq'], '/home/student/project/results': [], '/tmp': [], '/usr': ['bin/'], '/usr/bin': ['ls'] };
+  var cwd = '/home/student/project/data', HOME = '/home/student';
+  function exists(p) { if (T[p]) return 'dir'; var d = p.slice(0, p.lastIndexOf('/')) || '/', b = p.slice(p.lastIndexOf('/') + 1); return (T[d] || []).indexOf(b) >= 0 ? 'file' : null; }
+  function render(hit, walk) {
+    var html = '';
+    (function rec(p, name, depth) {
+      var cls = 'n' + (p === cwd ? ' cwd' : '') + (p === hit ? ' hit' : '') + (walk.indexOf(p) >= 0 && p !== hit ? ' walk' : '');
+      html += '<div style="padding-left:' + depth * 1.3 + 'em"><span class="' + cls + '" data-p="' + p + '">' + (T[p] ? '📁 ' : '📄 ') + name + '</span></div>';
+      (T[p] || []).forEach(function (c) { var nm = c.replace('/', ''); rec((p === '/' ? '' : p) + '/' + nm, nm, depth + 1); });
+    })('/', '/', 0);
+    $('ptree').innerHTML = html;
+    $('ptree').querySelectorAll('.n').forEach(function (e) { e.onclick = function () { if (T[e.dataset.p]) { cwd = e.dataset.p; go(); } }; });
+  }
+  function go() {
+    var v = $('path-in').value.trim() || '.', walk = [], start;
+    v = v.replace(/^~(?=\/|$)/, HOME);
+    var parts = v.split('/'), cur = v.charAt(0) === '/' ? '/' : cwd, ok = true, bad = '';
+    walk.push(cur);
+    for (var i = 0; i < parts.length; i++) {
+      var s = parts[i]; if (!s || s === '.') continue;
+      if (s === '..') cur = cur === '/' ? '/' : (cur.slice(0, cur.lastIndexOf('/')) || '/');
+      else {
+        var nx = (cur === '/' ? '' : cur) + '/' + s;
+        if (!exists(nx) || (i < parts.length - 1 && exists(nx) !== 'dir')) { ok = false; bad = s; break; }
+        cur = nx;
+      }
+      walk.push(cur);
+    }
+    $('walk').textContent = 'start at ' + (v.charAt(0) === '/' ? '/ (absolute)' : cwd + ' (relative)') + '  →  ' + walk.slice(1).join('  →  ');
+    var fb = $('path-fb');
+    if (ok) { fb.className = 'feedback ok'; fb.textContent = 'You land on ' + cur + (exists(cur) === 'file' ? ' (a file)' : ' (a folder)'); }
+    else { fb.className = 'feedback no'; fb.textContent = 'No such file or directory: there is no "' + bad + '" in ' + cur; }
+    render(ok ? cur : null, walk);
+  }
+  $('path-in').addEventListener('input', go); go();
+})();
+
+CG.cardGame($('path-game'), [
+  { html: 'You are in <b>/home/student/project/data</b>.<br><code>cd reads</code>', options: ['/home/student/project/data/reads', '/reads', 'error'], answer: 0, explain: 'Relative: start where you are, step into reads.' },
+  { html: 'You are in <b>/home/student/project/data/reads</b>.<br><code>cd ../..</code>', options: ['/home/student/project/data', '/home/student/project', '/home/student'], answer: 1, explain: 'Each <code>..</code> is one step towards the root: reads → data → project.' },
+  { html: 'You are in <b>/tmp</b>.<br><code>cd ~/project/results</code>', options: ['/tmp/project/results', '/home/student/project/results', 'error'], answer: 1, explain: '<code>~</code> is your home folder, wherever you stand.' },
+  { html: 'You are in <b>/home/student/project</b>.<br><code>cd data/../results</code>', options: ['/home/student/project/results', '/home/student/project/data/results', 'error'], answer: 0, explain: 'Into data, back up, into results.' },
+  { html: 'You are in <b>/home/student/project</b>.<br><code>cd /data</code>', options: ['/home/student/project/data', '/data', 'error: no such directory'], answer: 2, explain: 'A leading <code>/</code> means start at the root; there is no /data.' },
+  { html: 'You are in <b>/</b>.<br><code>cd ..</code>', options: ['/', 'error', '/home'], answer: 0, explain: 'The root has no parent; <code>..</code> of / is / itself.' }
+], { id: 'path', label: 'Where do I end up' });
+
+// ---------- Practice terminals ----------
+var FILES = Object.assign({
+  'README.txt': 'Project: practice data for UACB-604, Unit 3\n\ndata/phiX174.fasta          phage phiX174 genome, NCBI NC_001422.1\ndata/reads/                 first 50 read pairs of run SRR41113426 (MiSeq, phiX174), from ENA\ndata/ecoli_mg1655.gff       E. coli K-12 MG1655 annotation, NCBI GCF_000005845.2 (column 9 shortened)\nresults/                    your outputs go here\n',
+  'results/': ''
+}, window.U3FILES);
+MiniShell.mount($('sh-free'), { files: FILES, tree: true, height: '330px' });
+
+MiniShell.mount($('sh-missions'), {
+  files: FILES, tree: true, height: '300px', id: 'mission', label: 'Project mission',
+  missions: [
+    { text: 'Print where you are standing.', hint: 'print working directory: <code>pwd</code>',
+      check: function (sh, l, r) { return /^pwd\b/.test(l.trim()); } },
+    { text: 'Move into the folder that holds the reads.', hint: '<code>cd data/reads</code>',
+      check: function (sh) { return /\/project\/data\/reads$/.test(sh.cwd); } },
+    { text: 'List the files there <b>with their sizes</b>.', hint: '<code>ls -l</code> (add <code>-h</code> for human sizes)',
+      check: function (sh, l) { return /^ls\b.*-\w*l/.test(l.trim()); } },
+    { text: 'Go back up to <code>project</code> in <b>one</b> command.', hint: 'two steps up: <code>cd ../..</code>',
+      check: function (sh, l) { return /\/student\/project$/.test(sh.cwd) && /^cd\b/.test(l.trim()); } },
+    { text: 'Make a folder <code>qc</code> inside <code>results</code>.', hint: '<code>mkdir results/qc</code>',
+      check: function (sh) { var n = sh.lookup(sh.home + '/project/results/qc'); return n && n.type === 'dir'; } },
+    { text: 'Copy the φX174 genome into <code>results</code>.', hint: '<code>cp data/phiX174.fasta results/</code>',
+      check: function (sh) { return !!sh.lookup(sh.home + '/project/results/phiX174.fasta'); } },
+    { text: 'Rename that copy to <code>phix.fa</code>.', hint: '<code>mv results/phiX174.fasta results/phix.fa</code>',
+      check: function (sh) { return !!sh.lookup(sh.home + '/project/results/phix.fa') && !sh.lookup(sh.home + '/project/results/phiX174.fasta'); } },
+    { text: 'Show the first 2 lines of <code>results/phix.fa</code>.', hint: '<code>head -n 2 results/phix.fa</code>',
+      check: function (sh, l, r) { return /^>NC_001422\.1/.test(r.out) && r.out.split('\n').length === 3; } }
+  ]
+});
+
+// ---------- Globs ----------
+(function () {
+  var names = ['SRR1039508_1.fastq.gz', 'SRR1039508_2.fastq.gz', 'SRR1039509_1.fastq.gz', 'SRR1039509_2.fastq.gz',
+    'SRR1039512_1.fastq.gz', 'SRR1039512_2.fastq.gz', 'SRR1039508.md5', 'SRR1039509.md5', 'README.txt', 'samples.tsv', 'run_qc.sh', 'notes_2026.txt'];
+  function draw() {
+    var v = $('glob-in').value.trim(), re = null;
+    try { re = v ? MiniShell.globRe(v) : null; } catch (e) { re = null; }
+    var n = 0;
+    $('glob-files').innerHTML = names.map(function (f) { var on = re && re.test(f); if (on) n++; return '<span class="' + (on ? 'on' : '') + '">' + f + '</span>'; }).join('');
+    $('glob-n').textContent = n + ' of ' + names.length + ' match';
+  }
+  $('glob-in').addEventListener('input', draw); draw();
+})();
+CG.cardGame($('glob-game'), [
+  { html: '<code>ls *.md5</code>  matches how many of the 12?', options: ['0', '2', '12'], answer: 1, explain: 'SRR1039508.md5 and SRR1039509.md5.' },
+  { html: '<code>ls SRR103950?_1.fastq.gz</code>', options: ['SRR1039508_1, SRR1039509_1', 'all six _1 and _2 files', 'all three _1 files'], answer: 0, explain: '<code>?</code> is exactly one character: SRR103950<b>8</b> and SRR103950<b>9</b> fit; SRR1039512 starts SRR103951, so it does not.' },
+  { html: '<code>ls *_[12].fastq.gz</code>', options: ['only the _1 files', 'all six FASTQ files', 'nothing'], answer: 1, explain: '[12] matches the single character 1 or 2.' },
+  { html: '<code>ls *</code> in that folder lists…', options: ['only files with a dot', 'all 12', 'a file called *'], answer: 1, explain: '* matches any name (except hidden ones starting with a dot).' },
+  { html: '<code>ls SRR*_2*</code>', options: ['3 files', '6 files', '9 files'], answer: 0, explain: 'The three _2.fastq.gz files.' },
+  { html: '<code>ls *.txt *.tsv</code>', options: ['2 files', '3 files', 'error: two patterns'], answer: 1, explain: 'Two patterns = union of two sets: README.txt, notes_2026.txt, samples.tsv.' }
+], { id: 'glob', label: 'Wildcard' });
+
+// ---------- Quiz ----------
+CG.mcq($('q1'), { id: 'quiz1', q: '1. You are in /home/student/project/data. Which is an absolute path to results?',
+  options: ['../results', '/home/student/project/results', 'results'], answer: 1, explain: 'Absolute paths start with /.' });
+CG.mcq($('q2'), { id: 'quiz2', q: '2. A folder tree has 40 nodes (folders + files). How many parent–child links?',
+  options: ['39', '40', '80'], answer: 0, explain: 'A tree with n nodes has n − 1 edges.' });
+CG.mcq($('q3'), { id: 'quiz3', q: '3. Which command renames a.txt to b.txt?',
+  options: ['cp a.txt b.txt', 'mv a.txt b.txt', 'rename b.txt'], answer: 1, explain: 'mv moves to a new name; cp would leave both.' });
+CG.mcq($('q4'), { id: 'quiz4', q: '4. <code>ls SRR*_1.fastq.gz</code> lists…',
+  options: ['files whose name starts with SRR and ends with _1.fastq.gz', 'only a file called SRR*_1.fastq.gz', 'every .gz file'], answer: 0, explain: '* stands for any string in between.' });
+</script>
+</body>
+</html>

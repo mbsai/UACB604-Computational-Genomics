@@ -154,7 +154,31 @@ pre.file .k { color: #ffd479; } pre.file .c { color: #8fd18f; } pre.file .m { co
 .shot-zoom img { max-width: 96vw; max-height: 90vh; border-radius: 6px; background: #fff; }
 .shot-zoom span { color: #ccd; font: 14px system-ui, sans-serif; margin-top: 8px; }
 
+/* MiniShell: in-browser practice terminal (assets/js/minishell.js) */
+.msh-wrap { font-size: 0.5em; text-align: left; }
+.msh-main { display: flex; gap: 0.8em; align-items: stretch; }
+.msh { flex: 1 1 auto; background: #1d2433; color: #e8ecf3; border-radius: 10px; padding: 0.7em 0.9em; height: 360px; overflow-y: auto;
+  font-family: var(--r-code-font); line-height: 1.4; cursor: text; box-shadow: inset 0 0 0 1px #2c3547; }
+.msh pre { margin: 0; padding: 0; background: none; box-shadow: none; font-size: 1em; white-space: pre-wrap; word-break: break-all; width: auto; font-family: inherit; }
+.msh-o { color: #e8ecf3; } .msh-e { color: #ff9b8f; }
+.msh-prompt { color: #8fd18f; white-space: nowrap; }
+.msh-line { display: flex; gap: 0.5em; align-items: baseline; }
+.msh-in { flex: 1; background: transparent !important; border: 0 !important; outline: none; color: #fff !important; font: inherit !important; padding: 0 !important; margin: 0; caret-color: #ffd479; min-width: 4em; }
+.msh-dim { color: #9aa3b2; margin-bottom: 0.4em; }
+.msh-ok { color: #ffd479; font-weight: 700; margin: 0.2em 0; }
+.msh-tree { flex: 0 0 19em; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.6em 0.7em; height: 360px; overflow-y: auto; font-family: var(--r-code-font); line-height: 1.5; }
+.msh-node { white-space: nowrap; color: var(--ink); }
+.msh-node.here { background: #e3dcff; border-radius: 4px; font-weight: 700; }
+.msh-you { color: var(--accent); font-weight: 700; font-family: Inter, sans-serif; font-size: 0.9em; }
+.msh-mission { background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: 0.5em 0.8em; margin-bottom: 0.5em; font-size: 1.25em; line-height: 1.35; }
+.msh-mission code { font-size: 0.95em; }
+.msh-mn { display: inline-block; background: #8a6200; color: #fff; border-radius: 99px; padding: 0.05em 0.6em; font-size: 0.8em; font-weight: 700; margin-right: 0.3em; }
+.msh-mission button { font-size: 0.75em; border: 1px solid #d6b65a; background: #fff; border-radius: 99px; padding: 0.1em 0.6em; cursor: pointer; color: #8a6200; }
+.msh-hinttext { font-size: 0.85em; color: #6b5a2a; margin-top: 0.2em; }
+.msh-hinttext code { background: #fff; }
+
 /* Phones / narrow windows when students open the slides at home */
 @media (max-width: 700px) {
   .cols, .cols.w60, .tour-body { grid-template-columns: 1fr; }
+  .msh-main { flex-direction: column; } .msh-tree { flex-basis: auto; height: 160px; }
 }
