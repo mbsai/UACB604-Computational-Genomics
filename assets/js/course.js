@@ -25,8 +25,8 @@
 
   }
 
-  // Even vertical spacing: every slide gets a fixed-height frame. The kicker and
-  // heading stay at the top; everything else goes into .slide-body, whose
+  // Even vertical spacing: every slide gets a fixed-height frame. The heading
+  // (and a kicker label, if a slide has one) stays at the top; everything else goes into .slide-body, whose
   // children share the remaining height equally (auto margins, so a slide that
   // is too full simply starts at the top instead of overflowing upwards).
   // Title slides are centred both ways.
