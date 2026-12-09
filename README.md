@@ -26,3 +26,5 @@ Interactive lecture slides and notebooks for UACB-604 (B.Sc. AI & Computational 
 | 12 | Microbiomes and metagenomics | — |
 
 **Reference books:** Brown, *Genomes 5*; Pevsner, *Bioinformatics and Functional Genomics*; Akalin, *Computational Genomics with R*; Buffalo, *Bioinformatics Data Skills*; Wickham et al., *R for Data Science*.
+
+**📚 [Reference textbooks folder (Google Drive)](https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link)**: sign in with the Google account the folder is shared with.
