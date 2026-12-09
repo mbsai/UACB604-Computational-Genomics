@@ -13,7 +13,8 @@ def check(name, cond, detail=''):
     else: fail += 1; print('FAIL', name, detail)
 
 def put_rules(uid):
-    req = urllib.request.Request('http://127.0.0.1:9000/.settings/rules.json?ns=demo-uacb604', data=RULES.replace('TEACHER_UID', uid).encode(),
+    body = '{"rules": {".read": false, ".write": false}}' if uid is None else RULES.replace('ADMIN_UID', uid)   # None = a new project's locked rules
+    req = urllib.request.Request('http://127.0.0.1:9000/.settings/rules.json?ns=demo-uacb604', data=body.encode(),
                                  method='PUT', headers={'Authorization': 'Bearer owner'})
     urllib.request.urlopen(req).read()
 
@@ -25,7 +26,7 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: errors.append(str(e)))
         return pg
     urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9000/.json?ns=demo-uacb604', method='DELETE', headers={'Authorization': 'Bearer owner'})).read()
-    put_rules('nobody-yet')
+    put_rules(None)
     T = ctx()
     T.goto(SITE + 'classroom/teacher.html?' + Q)
     T.wait_for_selector('#google', state='visible', timeout=20000)
@@ -36,8 +37,10 @@ with sync_playwright() as p:
     check('unauthorised account is told its UID and shown the setup step', len(uid) > 10, uid)
     put_rules(uid)                       # = teacher pastes the rules into the console
     T.reload(); T.wait_for_selector('#main:not([hidden])', timeout=20000)
-    T.wait_for_function("document.getElementById('session').textContent.match(/\\d{4}-/)", timeout=20000)
-    check('signed-in teacher starts a class session', True, T.inner_text('#session'))
+    check('admin sees the Teachers panel', T.is_visible('#admin'))
+    T.click('#newsession')
+    T.wait_for_function("document.getElementById('classinfo').textContent.includes('Your class is running')", timeout=20000)
+    check('signed-in teacher starts a class', True)
     T.wait_for_selector('#lectures .lect', timeout=10000)
     n_lect = T.locator('#lectures .lect').count()
     check('lecture list read from the home page (15 lectures)', n_lect == 15, n_lect)
@@ -139,11 +142,46 @@ with sync_playwright() as p:
     # the not-you link in the lecture chip exists for students
     S[1].wait_for_selector('#live-chip .live-notme', timeout=10000)
     check('students see a (not you?) link in the lecture', True)
-    T.goto(SITE + 'classroom/teacher.html?' + Q); T.wait_for_selector('#delete:not([hidden])', timeout=20000)
+    # ---- a second teacher: request, approval, her own class
+    M = ctx(); M.on('dialog', lambda d: d.accept())
+    M.goto(SITE + 'classroom/teacher.html?as=meera&' + Q); M.wait_for_selector('#google', state='visible', timeout=20000)
+    M.click('#google'); M.wait_for_selector('#pending:not([hidden])', timeout=20000)
+    check('a new teacher sees "access requested"', 'Meera' in M.inner_text('#pending'))
+    T.goto(SITE + 'classroom/teacher.html?' + Q); T.wait_for_selector('#requests button', timeout=20000)
+    check('admin sees the request', 'meera@example.com' in T.inner_text('#requests'))
+    T.click('#requests button:has-text("Approve")')
+    T.wait_for_function("document.getElementById('teachers').textContent.includes('Meera')", timeout=20000)
+    check('admin approves her', True)
+    M.reload(); M.wait_for_selector('#main:not([hidden])', timeout=20000)
+    check('approved teacher sees the class page, not the admin panel', M.is_hidden('#admin'))
+    check('she is told the current class is the admin\'s', 'belongs to' in M.inner_text('#classinfo'), M.inner_text('#classinfo'))
+    check('her Present buttons are off until she starts her class', M.locator('#lectures a.off').count() == 15)
+    M.click('#newsession')
+    M.wait_for_function("document.getElementById('classinfo').textContent.includes('Your class is running')", timeout=20000)
+    check('she starts her own class', True)
+    with M.expect_navigation():
+        M.click("#lectures .lect:has-text('3.1') a")
+    M.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
+    for s_ in S[1:]:
+        s_.wait_for_url('**/unit03/3.1_command_line_basics.html**', timeout=30000)
+        s_.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
+    check('students moved to her lecture', True)
+    quiz = M.evaluate("[...document.querySelectorAll('.slides>section')].findIndex(s=>s.querySelector('#q1'))")
+    M.evaluate(f'Reveal.slide({quiz})'); time.sleep(3)
+    S[1].click('#q2 button:has-text("39")'); time.sleep(2)
+    res = M.evaluate("LiveBackend.results(LiveBackend.DECK, null)")
+    check('students were re-joined automatically and answers count in her class', [b['name'] for b in res['board']] == ['Bhanu Prakash'], res)
+    mine = M.evaluate("LiveBackend.classes(false).then(l => l.length)")
+    check('she sees only her own class in her records', mine == 1, mine)
+    T.goto(SITE + 'classroom/teacher.html?' + Q); T.wait_for_selector('#classsel option', state='attached', timeout=20000)
+    T.wait_for_function("document.getElementById('classinfo').textContent.includes('belongs to')", timeout=20000)
+    n_all = T.locator('#classsel option').count()
+    check('admin sees every teacher\'s classes', n_all == 2, n_all)
+    # admin deletes the selected (newest) class
     T.on('dialog', lambda d: d.accept())
     T.click('#delete'); T.wait_for_function("document.getElementById('datafile').textContent.includes('deleted')", timeout=20000)
-    left = T.evaluate("firebase.app().database().ref('sessions/' + LiveBackend.session()).get().then(s => s.exists())")
-    check('teacher can delete the session data after class', left is False, left)
+    left = T.evaluate("LiveBackend.classes(true).then(l => l.length)")
+    check('teacher data can be deleted after class', left == 1, left)
     check('no JavaScript errors anywhere', not errors, errors[:3])
     b.close()
 print(f'\n{ok} passed, {fail} failed')

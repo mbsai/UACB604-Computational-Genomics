@@ -3,16 +3,51 @@
     ".read": false,
     ".write": false,
 
+    "teachers": {
+      ".read": "auth != null && auth.uid === 'ADMIN_UID'",
+      ".write": "auth != null && auth.uid === 'ADMIN_UID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'added']) && newData.child('name').isString() && newData.child('name').val().length <= 80"
+      }
+    },
+
+    "requests": {
+      ".read": "auth != null && auth.uid === 'ADMIN_UID'",
+      ".write": "auth != null && auth.uid === 'ADMIN_UID'",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider === 'google.com'",
+        ".validate": "newData.hasChildren(['name', 'email', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 80 && newData.child('email').isString() && newData.child('email').val().length <= 120 && newData.child('at').val() === now",
+        "name": { ".validate": true }, "email": { ".validate": true }, "at": { ".validate": true },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "classes": {
+      ".read": "auth != null && auth.uid === 'ADMIN_UID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$sid": {
+          ".write": "auth != null && auth.uid === $uid && (auth.uid === 'ADMIN_UID' || root.child('teachers').child(auth.uid).exists()) || auth != null && auth.uid === 'ADMIN_UID'",
+          ".validate": "newData.hasChildren(['started', 'name']) && newData.child('name').isString() && newData.child('name').val().length <= 80"
+        }
+      }
+    },
+
     "current": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.uid === 'TEACHER_UID'",
-      ".validate": "newData.hasChildren(['session', 'started']) && newData.child('session').isString() && newData.child('session').val().length <= 40"
+      ".write": "auth != null && (auth.uid === 'ADMIN_UID' || root.child('teachers').child(auth.uid).exists())",
+      ".validate": "newData.hasChildren(['session', 'started', 'owner', 'ownerName']) && newData.child('session').isString() && newData.child('session').val().length <= 60 && newData.child('owner').val() === auth.uid && root.child('sessions').child(newData.child('session').val()).child('owner').val() === auth.uid"
     },
 
     "sessions": {
       "$sid": {
-        ".read": "auth != null && auth.uid === 'TEACHER_UID'",
-        ".write": "auth != null && auth.uid === 'TEACHER_UID'",
+        ".read": "auth != null && (auth.uid === 'ADMIN_UID' || data.child('owner').val() === auth.uid)",
+        ".write": "auth != null && (auth.uid === 'ADMIN_UID' || root.child('teachers').child(auth.uid).exists()) && (!data.exists() || data.child('owner').val() === auth.uid || auth.uid === 'ADMIN_UID')",
+
+        "owner": {
+          ".validate": "newData.isString() && (newData.val() === auth.uid || (data.exists() && newData.val() === data.val()))"
+        },
 
         "state": {
           ".read": "auth != null",
@@ -22,7 +57,7 @@
         "students": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('current').child('session').val() === $sid",
             ".validate": "newData.hasChildren(['name', 'joined']) && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 40 && newData.child('joined').isNumber()",
             "name": { ".validate": true },
             "joined": { ".validate": true },

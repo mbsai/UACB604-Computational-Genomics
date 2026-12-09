@@ -139,8 +139,20 @@
         });
       return ready;
     }
+    var currentInfo = null;
     function currentSession() {
-      return db.ref('current').get().then(function (s) { session = s.exists() ? s.val().session : null; return session; });
+      return db.ref('current').get().then(function (s) { currentInfo = s.exists() ? s.val() : null; session = currentInfo ? currentInfo.session : null; return session; });
+    }
+    function denied(e) { return /permission/i.test(e && e.message || ''); }
+    // admin = may read the teacher list; teacher = has an entry in it; otherwise ask for access
+    function roleOf(u) {
+      return db.ref('teachers').get().then(function () { return 'admin'; }, function () {
+        return db.ref('teachers/' + u.uid).get().then(function (s) { return s.exists() ? 'teacher' : null; }, function () { return null; });
+      }).then(function (role) {
+        if (role) return role;
+        return db.ref('requests/' + u.uid).set({ name: (u.displayName || u.email || 'Teacher').slice(0, 80), email: (u.email || '').slice(0, 120), at: sv })
+          .then(function () { return 'pending'; }, function (e) { if (denied(e)) return 'setup'; throw e; });
+      });
     }
     function anon() { return auth.currentUser ? Promise.resolve(auth.currentUser) : auth.signInAnonymously().then(function (c) { return c.user; }); }
     function S(p) { return db.ref('sessions/' + session + (p ? '/' + p : '')); }
@@ -179,7 +191,7 @@
             session = sid;
             if (!sid) { cb(null); return; }
             stateRef = S('state');
-            stateCb = stateRef.on('value', function (st) { cb(st.exists() ? st.val() : null); }, function () { onerr && onerr(true); });
+            stateCb = stateRef.on('value', function (st) { cb(st.exists() ? Object.assign({ session: sid }, st.val()) : { session: sid }); }, function () { onerr && onerr(true); });
           }, function () { onerr && onerr(true); });
           db.ref('.info/connected').on('value', function (c) { onerr && onerr(!c.val()); });
           off = function () { cur.off('value', curCb); if (stateRef) stateRef.off('value', stateCb); };
@@ -208,26 +220,59 @@
           if (u && !u.isAnonymous) return u;
           if (!interactive) throw new Error('Sign in as the teacher on the teacher page first.');
           if (emulator) {
-            var tok = JSON.stringify({ sub: 'emulator-teacher', email: 'teacher@example.com', email_verified: true, name: 'Teacher' });
+            var who = params.get('as') || 'teacher';
+            var tok = JSON.stringify({ sub: 'emulator-' + who, email: who + '@example.com', email_verified: true, name: who.charAt(0).toUpperCase() + who.slice(1) });
             return auth.signInWithCredential(global.firebase.auth.GoogleAuthProvider.credential(tok)).then(function (c) { return c.user; });
           }
           return auth.signInWithPopup(new global.firebase.auth.GoogleAuthProvider()).then(function (c) { return c.user; });
         }).then(function (u) {
-          return currentSession().then(function () {
-            // prove this account is the teacher (only the teacher may read a session); a wrong account gets 'permission denied'
-            return session ? S().child('students').limitToFirst(1).get() : null;
+          var role;
+          return roleOf(u).then(function (r) {
+            role = r;
+            if (role === 'setup') { session = null; currentInfo = null; return; }   // fresh project: rules not installed yet
+            return currentSession();
           }).then(function () {
-            return { name: u.displayName || u.email || 'teacher', uid: u.uid, joinUrl: location.origin + BASE + 'classroom/join.html', session: session };
+            return { name: u.displayName || u.email || 'teacher', email: u.email || '', uid: u.uid, role: role,
+              joinUrl: location.origin + BASE + 'classroom/join.html', session: session, current: currentInfo,
+              mine: !!(currentInfo && currentInfo.owner === u.uid) };
           });
         });
       },
       signOutTeacher: function () { return init().then(function () { return auth.signOut(); }); },
-      startSession: function () {
+      startSession: function () {   // the signed-in teacher becomes the owner of a new class session
         var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
-        var sid = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
-        return init().then(function () { return db.ref('current').set({ session: sid, started: sv }); })
-          .then(function () { session = sid; return sid; });
+        var u = auth.currentUser;
+        var sid = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '_' + u.uid.slice(0, 6);
+        var nm = (u.displayName || u.email || 'Teacher').slice(0, 80);
+        return init().then(function () { return db.ref('sessions/' + sid + '/owner').set(u.uid); })
+          .then(function () { return db.ref('classes/' + u.uid + '/' + sid).set({ started: sv, name: nm }); })
+          .then(function () { return db.ref('current').set({ session: sid, started: sv, owner: u.uid, ownerName: (u.displayName || u.email || 'Teacher').slice(0, 80) }); })
+          .then(function () { session = sid; return currentSession(); }).then(function () { return sid; });
       },
+      current: function () { return currentInfo; },
+      // my classes (admin: everyone's), newest first: [{sid, started, name, owner}]
+      classes: function (all) {
+        var u = auth.currentUser, ref = db.ref(all ? 'classes' : 'classes/' + u.uid);
+        return ref.get().then(function (s) {
+          var v = s.val() || {}, out = [];
+          var add = function (owner, m) { Object.keys(m || {}).forEach(function (sid) { out.push({ sid: sid, started: m[sid].started, name: m[sid].name, owner: owner }); }); };
+          if (all) Object.keys(v).forEach(function (o) { add(o, v[o]); }); else add(u.uid, v);
+          return out.sort(function (a, b) { return b.started - a.started; });
+        });
+      },
+      // --- admin: approve and remove teachers
+      watchTeachers: function (cb) {
+        var t = db.ref('teachers'), r = db.ref('requests'), data = { teachers: {}, requests: {} };
+        var h1 = t.on('value', function (s) { data.teachers = s.val() || {}; cb(data); });
+        var h2 = r.on('value', function (s) { data.requests = s.val() || {}; cb(data); });
+        return function () { t.off('value', h1); r.off('value', h2); };
+      },
+      approve: function (uid, name, email) {
+        return db.ref('teachers/' + uid).set({ name: String(name).slice(0, 80), email: String(email || '').slice(0, 120), added: sv })
+          .then(function () { return db.ref('requests/' + uid).remove(); });
+      },
+      dismiss: function (uid) { return db.ref('requests/' + uid).remove(); },
+      removeTeacher: function (uid) { return db.ref('teachers/' + uid).remove(); },
       session: function () { return session; },
       teacherQuery: function () { return 'role=teacher' + extra(); },
       setState: function (s) {
@@ -294,9 +339,9 @@
           }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); }));
         });
       },
-      exportRows: function (what) {
+      exportRows: function (what, sid) {
         var self = this;
-        return init().then(function () { return S().get(); }).then(function (s) {
+        return init().then(function () { return db.ref('sessions/' + (sid || session)).get(); }).then(function (s) {
           var snap = s.val() || {};
           if (what === 'attendance') {
             var st = snap.students || {}, fo = snap.focus || {};
@@ -312,9 +357,10 @@
         });
       },
       clear: function () { return this.startSession(); },
-      deleteSession: function () {   // remove this session's names, answers and away times from Firebase
-        var sid = session;
-        return init().then(function () { return db.ref('sessions/' + sid).remove(); }).then(function () { return sid; });
+      deleteSession: function (sid, owner) {   // remove a class's names, answers and away times from Firebase
+        sid = sid || session; owner = owner || auth.currentUser.uid;
+        return init().then(function () { return db.ref('sessions/' + sid).remove(); })
+          .then(function () { return db.ref('classes/' + owner + '/' + sid).remove(); }).then(function () { return sid; });
       }
     };
   }

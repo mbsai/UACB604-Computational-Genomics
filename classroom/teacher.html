@@ -12,27 +12,38 @@
   .setup { background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
   .setup code { font-size: 13px; word-break: break-all; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .classbox { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+  .classbox.other { background: #fff8e6; border-color: #f0d58a; }
+  .tlist div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .tlist button { font-size: 13px; padding: 4px 10px; }
+  .lect a.btn.off { opacity: .45; }
 </style>
 </head>
 <body>
 <main class="card wide">
-  <div class="course">UACB-604 · Teacher control <span class="muted small" id="mode"></span></div>
+  <div class="course">UACB-604 · Teacher control <span class="muted small" id="mode"></span> <span class="muted small" id="who"></span></div>
   <p class="err" id="err"></p>
 
   <div id="signin" hidden>
-    <h1>Sign in to run the class</h1>
-    <p class="muted">Use the Google account named in the database security rules.</p>
+    <h1>Sign in to run a class</h1>
+    <p class="muted">Teachers sign in with their Google account. New teachers are approved once by the course admin.</p>
     <button id="google">Sign in with Google</button>
+  </div>
+
+  <div id="pending" hidden>
+    <h1>Access requested</h1>
+    <p>Your request to run live classes has been sent to the course admin. You can run classes as soon as they approve it; then reload this page.</p>
+    <p class="muted small">Signed in as <b id="pendingwho"></b>. <a href="#" class="signout">Use another account</a></p>
   </div>
 
   <div class="grid" id="main" hidden>
     <section>
+      <div class="classbox" id="classbox">
+        <div id="classinfo" class="small">…</div>
+        <div class="row" style="margin-top:8px"><button id="newsession">Start a new class</button></div>
+      </div>
       <p class="muted" style="margin:0">Students: open this address and type your name</p>
       <div class="join-url" id="url">…</div>
-      <div class="row" id="sessionbox" hidden>
-        <span class="muted small">Class session: <b id="session">none</b></span>
-        <button class="ghost" id="newsession">Start a new class</button>
-      </div>
       <h2>Lectures <span class="muted small">(opens in teacher mode; press F for fullscreen on the projector)</span></h2>
       <div id="lectures"></div>
     </section>
@@ -40,13 +51,19 @@
       <h2 style="margin-top:0">In class now: <span id="count">0</span> <span class="muted small" id="awaycount"></span></h2>
       <div class="chips" id="roster"></div>
       <h2>Records</h2>
+      <div class="row" id="classpick" hidden><label class="small">Class: <select id="classsel"></select></label></div>
       <div class="row">
         <a class="btn ghost" id="csv" href="#">Answers (CSV)</a>
         <a class="btn ghost" id="att" href="#">Attendance and time away (CSV)</a>
         <button class="ghost" id="clear" hidden>Clear answers</button>
-        <button class="ghost" id="delete" hidden>Delete this session's stored data</button>
+        <button class="ghost" id="delete" hidden>Delete this class's stored data</button>
       </div>
       <p class="muted small" id="datafile"></p>
+      <div id="admin" hidden>
+        <h2>Teachers <span class="muted small">(you are the course admin)</span></h2>
+        <div id="requests"></div>
+        <div class="tlist" id="teachers"></div>
+      </div>
       <h2>In the lecture</h2>
       <ul class="small muted">
         <li>Students follow your slide and step-by-step reveals.</li>
@@ -54,9 +71,10 @@
         <li>Press <b>L</b> for the lecture leaderboard.</li>
         <li>👀 counts students who switched to another tab or window for more than 3 seconds.</li>
       </ul>
-      <div class="setup" id="setup" hidden></div>
+      <p class="muted small"><a href="#" class="signout" hidden>Sign out</a></p>
     </section>
   </div>
+  <div class="setup" id="setup" hidden></div>
 </main>
 <script src="../assets/js/firebase-config.js"></script>
 <script src="../assets/js/live-backend.js"></script>
@@ -64,10 +82,13 @@
 (function () {
   var B = window.LiveBackend;
   var $ = function (id) { return document.getElementById(id); };
-  var stopRoster = null;
+  var stopRoster = null, me = null, mine = false, lectureList = [];
   $('mode').textContent = B.kind === 'cloud' ? '· cloud (Firebase)' + (B.emulator ? ' · EMULATOR' : '') : '· laptop server';
 
   function fmt(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+  function ymd(d) { var p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function hm(t) { var d = new Date(t); return d.toLocaleDateString() + ' ' + d.toTimeString().slice(0, 5); }
 
   // lecture list: read from the course home page, so there is only one list to maintain
   function lectures() {
@@ -77,46 +98,84 @@
       return out;
     });
   }
+  function drawLectures() {
+    $('lectures').innerHTML = lectureList.map(function (l) {
+      return '<div class="lect"><span>' + l.n + ' · ' + esc(l.title) + '</span><a class="btn' + (mine || B.kind !== 'cloud' ? '' : ' off') + '" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></div>';
+    }).join('') || '<p class="muted">No lectures found.</p>';
+    $('lectures').querySelectorAll('a.off').forEach(function (a) {
+      a.onclick = function (e) { e.preventDefault(); alert('Start your class first (button at the top), then present.'); };
+    });
+  }
   function csvDownload(rows, name) {
     var text = rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click();
   }
 
-  function show(t) {
-    $('signin').hidden = true; $('main').hidden = false;
-    $('url').textContent = t.joinUrl.replace(/^https?:\/\//, '');
-    lectures().then(function (ls) {
-      $('lectures').innerHTML = ls.map(function (l) {
-        return '<div class="lect"><span>' + l.n + ' · ' + l.title + '</span><a class="btn" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></div>';
-      }).join('') || '<p class="muted">No lectures found.</p>';
-    });
-    if (B.kind === 'cloud') {
-      $('sessionbox').hidden = false;
-      $('session').textContent = t.session || 'none yet';
-      var today = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
-      var ymd = today.getFullYear() + '-' + p2(today.getMonth() + 1) + '-' + p2(today.getDate());
-      if (t.session && t.session.indexOf(ymd) !== 0) $('session').innerHTML = t.session + ' <span class="err">(from an earlier day: click "Start a new class" for today)</span>';
-      $('datafile').textContent = 'Stored in Firebase under this class session. Download the CSVs after class.';
-      $('csv').onclick = function (e) { e.preventDefault(); B.exportRows('answers').then(function (r) { csvDownload(r, 'answers_' + B.session() + '.csv'); }); };
-      $('att').onclick = function (e) { e.preventDefault(); B.exportRows('attendance').then(function (r) { csvDownload(r, 'attendance_' + B.session() + '.csv'); }); };
-      $('delete').hidden = false;
-      $('delete').onclick = function () {
-        if (!confirm('Delete all names, answers and away times of session ' + B.session() + ' from Firebase? Download the CSVs first; this cannot be undone.')) return;
-        B.deleteSession().then(function (sid) { $('datafile').textContent = 'Session ' + sid + ' deleted from Firebase. Start a new class before the next lecture.'; });
-      };
-      if (!t.session) startSession();
+  // ---------- the current class (cloud): whose is it?
+  function drawClass() {
+    var c = B.current(), box = $('classbox');
+    mine = !!(c && me && c.owner === me.uid);
+    box.classList.toggle('other', !!(c && !mine));
+    if (!c) {
+      $('classinfo').innerHTML = '<b>No class is running.</b> Start one before presenting.';
+    } else if (mine) {
+      var old = c.session.indexOf(ymd(new Date())) !== 0;
+      $('classinfo').innerHTML = '<b>Your class is running</b> (started ' + hm(c.started) + ').' +
+        (old ? ' <span class="err">It is from an earlier day: start a new class for today.</span>' : '');
     } else {
-      $('clear').hidden = false;
-      $('datafile').textContent = t.dataNote;
-      $('csv').href = B.exportUrl('answers'); $('att').href = B.exportUrl('attendance');
-      $('clear').onclick = function () {
-        if (confirm('Clear all answers collected so far?')) B.clear();
-      };
+      $('classinfo').innerHTML = '<b>The current class belongs to ' + esc(c.ownerName) + '</b> (started ' + hm(c.started) + '). ' +
+        'Start your own class to present; theirs ends when you do.';
     }
+    $('newsession').textContent = mine ? 'Start a new class' : 'Start my class';
+    drawLectures();
     watchRoster();
+    loadClasses();
   }
+  function startSession() {
+    var c = B.current();
+    if (c && c.owner !== me.uid && Date.now() - c.started < 3 * 3600 * 1000 &&
+        !confirm(c.ownerName + '\'s class started at ' + hm(c.started) + ' may still be running. Starting yours ends it for their students. Continue?')) return;
+    return B.startSession().then(drawClass).catch(function (e) { $('err').textContent = e.message; });
+  }
+  $('newsession').onclick = function () {
+    if (mine && !confirm('Start a new class? Students will need to join again; earlier answers stay stored under the old class.')) return;
+    startSession();
+  };
+
+  // ---------- admin: approve / remove teachers
+  function watchTeachers() {
+    $('admin').hidden = false;
+    B.watchTeachers(function (d) {
+      var rq = Object.keys(d.requests);
+      $('requests').innerHTML = rq.length ? '<p class="small"><b>Waiting for approval:</b></p><div class="tlist">' + rq.map(function (u) {
+        var r = d.requests[u];
+        return '<div><span>' + esc(r.name) + ' <span class="muted">' + esc(r.email) + '</span></span><span><button data-ok="' + u + '">Approve</button> <button class="ghost" data-no="' + u + '">Dismiss</button></span></div>';
+      }).join('') + '</div>' : '';
+      var ts = Object.keys(d.teachers);
+      $('teachers').innerHTML = '<p class="small muted" style="margin:8px 0 0">Approved teachers: ' + (ts.length ? '' : 'none yet (you can always run classes as admin)') + '</p>' + ts.map(function (u) {
+        var t = d.teachers[u];
+        return '<div><span>' + esc(t.name) + ' <span class="muted">' + esc(t.email || '') + '</span></span><button class="ghost" data-rm="' + u + '">Remove</button></div>';
+      }).join('');
+      $('requests').querySelectorAll('[data-ok]').forEach(function (b) { b.onclick = function () { var r = d.requests[b.dataset.ok]; B.approve(b.dataset.ok, r.name, r.email); }; });
+      $('requests').querySelectorAll('[data-no]').forEach(function (b) { b.onclick = function () { B.dismiss(b.dataset.no); }; });
+      $('teachers').querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { if (confirm('Remove this teacher? They will no longer be able to run classes.')) B.removeTeacher(b.dataset.rm); }; });
+    });
+  }
+
+  function loadClasses() {
+    if (B.kind !== 'cloud') return;
+    B.classes(me.role === 'admin').then(function (list) {
+      $('classsel').innerHTML = list.map(function (c) {
+        var o = document.createElement('option'); o.value = c.sid; o.dataset.owner = c.owner;
+        o.textContent = hm(c.started) + (me.role === 'admin' ? ' · ' + c.name : '') + (B.current() && B.current().session === c.sid ? ' (running now)' : '');
+        return o.outerHTML;
+      }).join('') || '<option value="">no classes yet</option>';
+    });
+  }
+
   function watchRoster() {
     if (stopRoster) stopRoster();
+    if (B.kind === 'cloud' && !mine && !(me && me.role === 'admin' && B.current())) { $('count').textContent = 0; $('roster').innerHTML = ''; $('awaycount').textContent = ''; return; }
     stopRoster = B.roster(function (people) {
       $('count').textContent = people.length;
       var nowAway = people.filter(function (p) { return p.now; }).length;
@@ -129,36 +188,66 @@
       }).join('');
     });
   }
-  function startSession() {
-    return B.startSession().then(function (sid) { $('session').textContent = sid; watchRoster(); }).catch(notTeacher);
-  }
-  $('newsession').onclick = function () {
-    if (confirm('Start a new class session? Students will need to join again; earlier answers stay stored under the old session.')) startSession();
-  };
 
-  function notTeacher(e) {
-    if (!/permission/i.test(e && e.message || '')) { $('err').textContent = e.message; return; }
-    var uid = (window.firebase && firebase.auth && firebase.app().auth().currentUser || {}).uid || '?';
-    $('err').textContent = 'This Google account is not yet allowed to run the class.';
+  function show(t) {
+    me = t;
+    $('signin').hidden = true; $('pending').hidden = true; $('main').hidden = false;
+    $('url').textContent = t.joinUrl.replace(/^https?:\/\//, '');
+    lectures().then(function (ls) { lectureList = ls; drawLectures(); });
+    if (B.kind === 'cloud') {
+      $('who').textContent = '· ' + t.name + (t.role === 'admin' ? ' (admin)' : '');
+      document.querySelectorAll('.signout').forEach(function (a) { a.hidden = false; });
+      $('datafile').textContent = 'Stored in Firebase under each class. Download the CSVs after class.';
+      $('classpick').hidden = false;
+      function picked() { var o = $('classsel').selectedOptions[0]; return o ? { sid: o.value, owner: o.dataset.owner } : null; }
+      $('csv').onclick = function (e) { e.preventDefault(); var c = picked(); if (!c) return; B.exportRows('answers', c.sid).then(function (r) { csvDownload(r, 'answers_' + c.sid + '.csv'); }, function (e) { $('err').textContent = e.message; }); };
+      $('att').onclick = function (e) { e.preventDefault(); var c = picked(); if (!c) return; B.exportRows('attendance', c.sid).then(function (r) { csvDownload(r, 'attendance_' + c.sid + '.csv'); }, function (e) { $('err').textContent = e.message; }); };
+      $('delete').hidden = false;
+      $('delete').onclick = function () {
+        var c = picked(); if (!c) return;
+        if (!confirm('Delete all names, answers and away times of class ' + c.sid + ' from Firebase? Download the CSVs first; this cannot be undone.')) return;
+        B.deleteSession(c.sid, c.owner).then(function (sid) { $('datafile').textContent = 'Class ' + sid + ' deleted from Firebase.'; loadClasses(); },
+          function (e) { $('err').textContent = e.message; });
+      };
+      if (t.role === 'admin') watchTeachers();
+      drawClass();
+    } else {
+      $('classbox').hidden = true;
+      $('clear').hidden = false;
+      $('datafile').textContent = t.dataNote;
+      $('csv').href = B.exportUrl('answers'); $('att').href = B.exportUrl('attendance');
+      $('clear').onclick = function () { if (confirm('Clear all answers collected so far?')) B.clear(); };
+      watchRoster();
+    }
+  }
+
+  function setupScreen(uid) {
+    $('err').textContent = 'The live classroom is not set up yet: its security rules need the admin\'s account.';
     $('setup').hidden = false;
-    $('setup').innerHTML = '<b>One-time setup:</b> your teacher ID (UID) is <code>' + uid + '</code>. ' +
-      'Copy the security rules below and paste them into Firebase console → Realtime Database → Rules → Publish. Then reload this page.' +
+    $('setup').innerHTML = '<b>One-time setup (course admin only):</b> your ID (UID) is <code>' + esc(uid) + '</code>. ' +
+      'Copy the security rules below and paste them into Firebase console → Realtime Database → Rules → Publish. Then reload this page. ' +
+      'Other teachers do not do this: they sign in and you approve them here.' +
       '<p><button id="copyrules">Copy rules with my UID</button> <span id="copied" class="muted small"></span></p>';
     $('copyrules').onclick = function () {
       fetch(B.url('classroom/firebase/database.rules.json')).then(function (r) { return r.text(); }).then(function (t) {
-        return navigator.clipboard.writeText(t.split('TEACHER_UID').join(uid));
-      }).then(function () { $('copied').textContent = 'Copied ✓'; }, function () { $('copied').textContent = 'Copy failed: open classroom/firebase/database.rules.json and replace TEACHER_UID by hand.'; });
+        return navigator.clipboard.writeText(t.split('ADMIN_UID').join(uid));
+      }).then(function () { $('copied').textContent = 'Copied ✓'; }, function () { $('copied').textContent = 'Copy failed: open classroom/firebase/database.rules.json and replace ADMIN_UID by hand.'; });
     };
   }
 
   function start(interactive) {
-    return B.teacher(interactive).then(show).catch(function (e) {
+    return B.teacher(interactive).then(function (t) {
+      if (B.kind === 'cloud' && t.role === 'pending') { $('signin').hidden = true; $('pending').hidden = false; $('pendingwho').textContent = t.name + ' (' + t.email + ')'; return; }
+      if (B.kind === 'cloud' && t.role === 'setup') { $('signin').hidden = true; setupScreen(t.uid); return; }
+      show(t);
+    }).catch(function (e) {
       if (B.kind === 'cloud' && /Sign in/.test(e.message)) { $('signin').hidden = false; return; }
-      $('main').hidden = true; notTeacher(e);
-      if (!/permission/i.test(e.message)) $('err').textContent = e.message;
-      else { $('main').hidden = false; }
+      $('err').textContent = e.message;
     });
   }
+  document.querySelectorAll('.signout').forEach(function (a) {
+    a.onclick = function (e) { e.preventDefault(); B.signOutTeacher().then(function () { location.reload(); }); };
+  });
   $('google').onclick = function () { $('err').textContent = ''; start(true); };
   start(false);
 })();

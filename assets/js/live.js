@@ -37,7 +37,14 @@
       me = who;
       queued.splice(0).forEach(function (a) { send(a); });
       setChip('👤 ' + esc(me.name) + ' · connecting…');
+      var lastSession = null;
       B.onState(function (s) {
+        // another teacher started a new class: re-join it under the same name, no retyping
+        if (s && s.session && lastSession && s.session !== lastSession) {
+          lastSession = s.session;
+          B.join(me.name).then(function (who) { me = who; sent = {}; trackFocusRestart(); }).catch(function () { go(B.joinUrl()); });
+        }
+        if (s && s.session) lastSession = s.session;
         if (!s || !s.deck) return;
         if (s.deck !== B.DECK) { go(B.studentDeckUrl(s.deck)); return; }
         var cur = Reveal.getIndices();
@@ -61,6 +68,7 @@
   function go(href) { unloading = true; location.href = href; }
   window.addEventListener('beforeunload', function () { unloading = true; });
   window.addEventListener('pagehide', function () { unloading = true; });
+  function trackFocusRestart() { if (B && me) B.focus(me, { away: 0, awayMs: 0, now: false }); }
   function trackFocus() {
     var GRACE = 3000, since = null, timer = null;
     function leave() { if (since || unloading) return; since = Date.now(); B.focus(me, { away: 1, awayMs: 0, now: true }); }
@@ -131,7 +139,11 @@
   function initTeacher() {
     document.documentElement.classList.add('live-teacher');
     setChip('connecting…');
-    B.teacher(false).then(function () {
+    B.teacher(false).then(function (t) {
+      if (B.kind === 'cloud') {
+        if (t.role !== 'admin' && t.role !== 'teacher') throw new Error('this Google account is not an approved teacher (see the teacher page)');
+        if (!t.mine) throw new Error('start your class on the teacher page first' + (t.current ? ' (the current class belongs to ' + t.current.ownerName + ')' : ''));
+      }
       function broadcast() {
         var i = Reveal.getIndices();
         B.setState({ deck: B.DECK, h: i.h, v: i.v || 0, f: i.f == null ? -1 : i.f }).catch(function (e) { setChip('⚠ ' + esc(e.message)); });
