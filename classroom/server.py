@@ -257,10 +257,14 @@ class Handler(SimpleHTTPRequestHandler):
             with COND:
                 if sid not in STUDENTS:
                     return self.send_json({"error": "unknown student"}, 401)
-                try:
-                    FOCUS[sid] = {"away": int(body.get("away") or 0), "awayMs": int(body.get("awayMs") or 0), "now": bool(body.get("now"))}
+                try:   # the client sends increments; totals live here, so a page reload never resets them
+                    d_away, d_ms = max(0, int(body.get("away") or 0)), max(0, int(body.get("awayMs") or 0))
                 except (TypeError, ValueError):
                     return self.send_json({"error": "bad focus record"}, 400)
+                f = FOCUS.setdefault(sid, {"away": 0, "awayMs": 0, "now": False})
+                f["away"] += d_away
+                f["awayMs"] += d_ms
+                f["now"] = bool(body.get("now"))
             bump()
             return self.send_json({"ok": True})
         # ---- teacher-only below

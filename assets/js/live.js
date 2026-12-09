@@ -33,13 +33,13 @@
     var t = document.getElementById('timer-chip'); if (t) t.style.display = 'none';
     setChip('connecting…');
     B.me().then(function (who) {
-      if (!who) { location.href = B.joinUrl(); return; }
+      if (!who) { go(B.joinUrl()); return; }
       me = who;
       queued.splice(0).forEach(function (a) { send(a); });
       setChip('👤 ' + esc(me.name) + ' · connecting…');
       B.onState(function (s) {
         if (!s || !s.deck) return;
-        if (s.deck !== B.DECK) { location.href = B.studentDeckUrl(s.deck); return; }
+        if (s.deck !== B.DECK) { go(B.studentDeckUrl(s.deck)); return; }
         var cur = Reveal.getIndices();
         if (cur.h !== s.h || (cur.v || 0) !== s.v || (cur.f == null ? -1 : cur.f) !== s.f) Reveal.slide(s.h, s.v, s.f);
       }, function (down) {
@@ -47,22 +47,28 @@
         var a = chip.querySelector('.live-notme');
         if (a) a.onclick = function (e) {
           e.preventDefault();
-          if (confirm('Leave the class as ' + me.name + ' and join under another name?')) B.changeName().then(function () { location.href = B.joinUrl(); });
+          if (confirm('Leave the class as ' + me.name + ' and join under another name?')) B.changeName().then(function () { go(B.joinUrl()); });
         };
       });
       trackFocus();
     }).catch(function (e) { setChip('⚠ ' + esc(e.message || 'cannot reach the class')); });
   }
 
-  // "left the slides": the tab is hidden, or another window stays in front for more than GRACE ms
+  // "left the slides": the tab is hidden, or another window stays in front for more than GRACE ms.
+  // Only increments are sent (the backend keeps the totals), so reloading never resets a student's record,
+  // and moving to another page (the teacher changes lecture) is never counted.
+  var unloading = false;
+  function go(href) { unloading = true; location.href = href; }
+  window.addEventListener('beforeunload', function () { unloading = true; });
+  window.addEventListener('pagehide', function () { unloading = true; });
   function trackFocus() {
-    var GRACE = 3000, away = 0, awayMs = 0, since = null, timer = null;
-    function push(now) { B.focus(me, { away: away, awayMs: awayMs + (since ? Date.now() - since : 0), now: now }); }
-    function leave() { if (since) return; since = Date.now(); away++; push(true); }
+    var GRACE = 3000, since = null, timer = null;
+    function leave() { if (since || unloading) return; since = Date.now(); B.focus(me, { away: 1, awayMs: 0, now: true }); }
     function back() {
       clearTimeout(timer); timer = null;
       if (!since) return;
-      awayMs += Date.now() - since; since = null; push(false);
+      var ms = Date.now() - since; since = null;
+      B.focus(me, { away: 0, awayMs: ms, now: false });
     }
     document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); else back(); });
     window.addEventListener('blur', function () {
@@ -70,13 +76,13 @@
       timer = setTimeout(function () { if (!document.hasFocus()) leave(); }, GRACE);
     });
     window.addEventListener('focus', back);
-    push(false);
+    B.focus(me, { away: 0, awayMs: 0, now: false });   // "I'm here" (creates the record, keeps earlier totals)
   }
 
   function send(a) {
     a.deck = a.deck || B.DECK;
     B.answer(me, a).catch(function (e) {
-      if (e && e.message === 'not-joined') { location.href = B.joinUrl(); return; }
+      if (e && e.message === 'not-joined') { go(B.joinUrl()); return; }
       sent[a.qid] = false;          // network hiccup: allow a retry
     });
   }

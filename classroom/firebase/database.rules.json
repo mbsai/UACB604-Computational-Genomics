@@ -47,7 +47,7 @@
         "focus": {
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($sid).child('students').child($uid).exists()",
-            ".validate": "newData.hasChildren(['away', 'awayMs', 'now']) && newData.child('away').isNumber() && newData.child('awayMs').isNumber() && newData.child('now').isBoolean()",
+            ".validate": "newData.hasChildren(['away', 'awayMs', 'now']) && newData.child('away').isNumber() && newData.child('awayMs').isNumber() && newData.child('now').isBoolean() && (!data.exists() || (newData.child('away').val() >= data.child('away').val() && newData.child('awayMs').val() >= data.child('awayMs').val()))",
             "away": { ".validate": true }, "awayMs": { ".validate": true }, "now": { ".validate": true },
             "$other": { ".validate": false }
           }

@@ -84,6 +84,12 @@ with sync_playwright() as p:
     S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
     time.sleep(2)
     check('away count clears when the student comes back', 'away now' not in T.inner_text('#live-chip'), T.inner_text('#live-chip'))
+    # Bhanu reloads (must not reset the count), then leaves once more
+    S[1].reload(); S[1].wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000); time.sleep(2)
+    S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
+    time.sleep(1.5)
+    S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
+    time.sleep(2)
     # move on: results overlay
     T.evaluate('Reveal.next()')
     T.wait_for_selector('#live-overlay', timeout=15000)
@@ -98,7 +104,24 @@ with sync_playwright() as p:
     check('answers CSV has 3 rows + header', len(rows) == 4, rows)
     att = T.evaluate("LiveBackend.exportRows('attendance')")
     bh = [r for r in att if r[0] == 'Bhanu Prakash']
-    check('attendance CSV records Bhanu left the slides once', bh and bh[0][2] == 1 and bh[0][3] >= 1, att)
+    check('attendance CSV: Bhanu left twice, about 4 s away; others 0', bh and bh[0][2] == 2 and bh[0][3] >= 2, att)
+    # teacher switches to another lecture: nobody should be counted as away
+    def away_counts():
+        if 'exportRows' in T.evaluate("Object.keys(LiveBackend).join(',')"):
+            return {r[0]: r[2] for r in T.evaluate("LiveBackend.exportRows('attendance')")[1:]}
+        txt = T.evaluate("fetch(LiveBackend.exportUrl('attendance')).then(r=>r.text())").strip().split('\n')[1:]
+        return {l.split(',')[0]: int(l.split(',')[2]) for l in txt}
+    before = away_counts()
+    check('reload kept the count: Bhanu left twice', before.get('Bhanu Prakash') == 2, before)
+    T.goto(SITE + 'unit03/3.2_text_processing_pipes.html?' + ('role=teacher&' + Q if 'emulator' in Q else 'role=teacher&key=testkey&' + Q))
+    T.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
+    for s_ in S:
+        s_.wait_for_url('**/unit03/3.2_text_processing_pipes.html**', timeout=30000)
+        s_.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
+    time.sleep(2)
+    after = away_counts()
+    check('changing lecture does not count anyone as away', after == before, (before, after))
+    T.evaluate('Reveal.slide(2)'); time.sleep(1.5)
     # a student cannot drive the slides
     S[0].evaluate("Reveal.slide(0)")
     time.sleep(1)

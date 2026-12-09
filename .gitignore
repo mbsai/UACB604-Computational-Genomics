@@ -5,3 +5,5 @@
 .ipynb_checkpoints/
 # raw full-page website captures (regenerate with assets/img/screens/capture.py)
 assets/img/screens/raw/
+# private lecturer notes: keep out of the public repo
+*Teaching_Companion*

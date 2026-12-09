@@ -196,7 +196,12 @@
           throw e;
         });
       },
-      focus: function (me, f) { return init().then(function () { return S('focus/' + me.id).set({ away: f.away, awayMs: Math.round(f.awayMs), now: !!f.now }); }).catch(function () {}); },
+      focus: function (me, f) {   // f = increments: { away: 0|1, awayMs: ms to add, now: away right now }
+        return init().then(function () {
+          var inc = global.firebase.database.ServerValue.increment;
+          return S('focus/' + me.id).update({ away: inc(f.away), awayMs: inc(Math.round(f.awayMs)), now: !!f.now });
+        }).catch(function () {});
+      },
       // --- teacher
       teacher: function (interactive) {
         return init().then(function (u) {

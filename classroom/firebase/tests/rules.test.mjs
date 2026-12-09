@@ -37,6 +37,8 @@ await t('bad answer shape rejected', assertFails(db('a').ref(S + '/answers/a/uni
 await t('student cannot read others answers', assertFails(db('b').ref(S + '/answers/a').get()));
 await t('student cannot read all answers', assertFails(db('a').ref(S + '/answers').get()));
 await t('student writes own focus', assertSucceeds(db('a').ref(S + '/focus/a').set({ away: 2, awayMs: 4000, now: false })));
+await t('student adds to own focus totals', assertSucceeds(db('a').ref(S + '/focus/a').update({ away: { '.sv': { increment: 1 } }, awayMs: { '.sv': { increment: 1500 } }, now: true })));
+await t('student cannot lower own focus totals', assertFails(db('a').ref(S + '/focus/a').set({ away: 0, awayMs: 0, now: false })));
 await t('student cannot write others focus', assertFails(db('a').ref(S + '/focus/b').set({ away: 0, awayMs: 0, now: false })));
 await t('student cannot read focus', assertFails(db('a').ref(S + '/focus').get()));
 await t('teacher reads whole session', assertSucceeds(db(T).ref(S).get()));

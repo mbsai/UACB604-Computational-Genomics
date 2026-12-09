@@ -23,7 +23,7 @@
   <p class="muted">Interactive lecture slides and Google Colab notebooks. Lecture <b>1.2</b> means Unit 1, Lecture 2.
   In the slides use ← → to move, <b>F</b> for fullscreen and <b>Esc</b> for an overview. Slides marked <i>interactive</i> or <i>game</i> respond to you.</p>
 
-  <p><a class="btn" href="classroom/join.html">Join the live class</a> <span class="muted small">(during a lecture: type your full name, then your screen follows the teacher's slides)</span></p>
+  <p id="joinlive" hidden><a class="btn" href="classroom/join.html">Join the live class</a> <span class="muted small">(during a lecture: type your full name, then your screen follows the teacher's slides)</span></p>
 
   <h2 class="unit">Unit 1 · Genomes, omics and where the data lives</h2>
   <div id="u1"></div>
@@ -40,7 +40,13 @@
   <p class="muted small" style="margin-top:2em">Notebooks open in Google Colab (sign in with a Google account). For R notebooks choose <b>Runtime → Change runtime type → R</b>.
   Reference books: Brown, <i>Genomes 5</i>; Pevsner, <i>Bioinformatics and Functional Genomics</i>; Akalin, <i>Computational Genomics with R</i>; Buffalo, <i>Bioinformatics Data Skills</i>.</p>
 </main>
+<script src="assets/js/firebase-config.js"></script>
 <script>
+// show "Join the live class" when the cloud classroom is configured, or when served by the laptop server
+(function () {
+  var cloudReady = window.UACB_FIREBASE && window.UACB_FIREBASE.apiKey;
+  if (cloudReady || !/\.github\.io$/.test(location.hostname)) document.getElementById('joinlive').hidden = false;
+})();
 var COLAB = 'https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/';
 var U1 = [
   ['1.1', 'What is a genome, to a mathematician?', 'Strings, entropy, k-mers, open reading frames', 'unit01/1.1_genome_as_string.html', 'unit01/notebooks/1.1_genome_as_string.ipynb', 'Python'],

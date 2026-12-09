@@ -93,6 +93,9 @@
     if (B.kind === 'cloud') {
       $('sessionbox').hidden = false;
       $('session').textContent = t.session || 'none yet';
+      var today = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
+      var ymd = today.getFullYear() + '-' + p2(today.getMonth() + 1) + '-' + p2(today.getDate());
+      if (t.session && t.session.indexOf(ymd) !== 0) $('session').innerHTML = t.session + ' <span class="err">(from an earlier day: click "Start a new class" for today)</span>';
       $('datafile').textContent = 'Stored in Firebase under this class session. Download the CSVs after class.';
       $('csv').onclick = function (e) { e.preventDefault(); B.exportRows('answers').then(function (r) { csvDownload(r, 'answers_' + B.session() + '.csv'); }); };
       $('att').onclick = function (e) { e.preventDefault(); B.exportRows('attendance').then(function (r) { csvDownload(r, 'attendance_' + B.session() + '.csv'); }); };
