@@ -116,6 +116,8 @@ pre.file .k { color: #ffd479; } pre.file .c { color: #8fd18f; } pre.file .m { co
 .slider-row b { text-align: right; font-family: var(--r-code-font); }
 
 /* Live classroom */
+.live-notme { color: var(--muted); font-weight: 500; margin-left: 2px; }
+.live-away { color: #b2541a; }
 #live-chip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 30; font: 600 13px 'Inter', sans-serif; color: var(--ink);
   background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 2px; animation: pulse 1.6s infinite; }

@@ -5,60 +5,159 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Class Control</title>
 <link rel="stylesheet" href="classroom.css">
+<style>
+  .person { display: inline-flex; gap: 6px; align-items: center; }
+  .person .away { color: #b2541a; font-size: 13px; }
+  .chip.now { background: #fff1e6; border-color: #f0b183; }
+  .setup { background: #fff8e6; border: 1px solid #f0d58a; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  .setup code { font-size: 13px; word-break: break-all; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+</style>
 </head>
 <body>
 <main class="card wide">
-  <div class="course">UACB-604 · Teacher control</div>
+  <div class="course">UACB-604 · Teacher control <span class="muted small" id="mode"></span></div>
   <p class="err" id="err"></p>
-  <div class="grid">
+
+  <div id="signin" hidden>
+    <h1>Sign in to run the class</h1>
+    <p class="muted">Use the Google account named in the database security rules.</p>
+    <button id="google">Sign in with Google</button>
+  </div>
+
+  <div class="grid" id="main" hidden>
     <section>
       <p class="muted" style="margin:0">Students: open this address and type your name</p>
       <div class="join-url" id="url">…</div>
+      <div class="row" id="sessionbox" hidden>
+        <span class="muted small">Class session: <b id="session">none</b></span>
+        <button class="ghost" id="newsession">Start a new class</button>
+      </div>
       <h2>Lectures <span class="muted small">(opens in teacher mode; press F for fullscreen on the projector)</span></h2>
       <div id="lectures"></div>
     </section>
     <section>
-      <h2 style="margin-top:0">In class now: <span id="count">0</span></h2>
+      <h2 style="margin-top:0">In class now: <span id="count">0</span> <span class="muted small" id="awaycount"></span></h2>
       <div class="chips" id="roster"></div>
       <h2>Records</h2>
-      <a class="btn ghost" id="csv" href="#">Download answers (CSV)</a>
-      <button class="ghost" id="clear">Clear answers</button>
+      <div class="row">
+        <a class="btn ghost" id="csv" href="#">Answers (CSV)</a>
+        <a class="btn ghost" id="att" href="#">Attendance and time away (CSV)</a>
+        <button class="ghost" id="clear" hidden>Clear answers</button>
+        <button class="ghost" id="delete" hidden>Delete this session's stored data</button>
+      </div>
       <p class="muted small" id="datafile"></p>
       <h2>In the lecture</h2>
       <ul class="small muted">
         <li>Students follow your slide and step-by-step reveals.</li>
         <li>Leave a game or quiz slide → results with names appear. Any key or click closes them.</li>
         <li>Press <b>L</b> for the lecture leaderboard.</li>
+        <li>👀 counts students who switched to another tab or window for more than 3 seconds.</li>
       </ul>
+      <div class="setup" id="setup" hidden></div>
     </section>
   </div>
 </main>
+<script src="../assets/js/firebase-config.js"></script>
+<script src="../assets/js/live-backend.js"></script>
 <script>
 (function () {
-  var key = new URLSearchParams(location.search).get('key') || '';
+  var B = window.LiveBackend;
   var $ = function (id) { return document.getElementById(id); };
-  function api(p) { return fetch(p + (p.indexOf('?') < 0 ? '?' : '&') + 'key=' + encodeURIComponent(key)).then(function (r) { return r.json(); }); }
-  api('/api/info').then(function (info) {
-    if (info.error) { $('err').textContent = 'Wrong or missing teacher key. Use the teacher link printed by the server.'; return; }
-    $('url').textContent = info.url.replace('http://', '');
-    $('datafile').textContent = 'Saved automatically to ' + info.data_file;
-    $('lectures').innerHTML = info.lectures.map(function (l) {
-      return '<div class="lect"><span>' + l.title + '</span><a class="btn" href="/' + l.path + '?role=teacher&key=' + encodeURIComponent(key) + '">Present</a></div>';
-    }).join('') || '<p class="muted">No lectures found.</p>';
-  });
-  $('csv').href = '/api/export.csv?key=' + encodeURIComponent(key);
-  $('clear').onclick = function () {
-    if (!confirm('Clear all answers collected so far? (Names stay; the saved file keeps earlier answers only until the next save.)')) return;
-    fetch('/api/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key }) }).then(refresh);
-  };
-  function refresh() {
-    api('/api/roster').then(function (r) {
-      if (!r.names) return;
-      $('count').textContent = r.names.length;
-      $('roster').innerHTML = r.names.map(function (n) { var s = document.createElement('span'); s.className = 'chip'; s.textContent = n; return s.outerHTML; }).join('');
+  var stopRoster = null;
+  $('mode').textContent = B.kind === 'cloud' ? '· cloud (Firebase)' + (B.emulator ? ' · EMULATOR' : '') : '· laptop server';
+
+  function fmt(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
+
+  // lecture list: read from the course home page, so there is only one list to maintain
+  function lectures() {
+    return fetch(B.url('index.html')).then(function (r) { return r.text(); }).then(function (html) {
+      var out = [], re = /\['(\d+\.\d+)',\s*'((?:[^'\\]|\\.)*)',\s*'(?:[^'\\]|\\.)*',\s*'(unit\d+\/[^']+\.html)'/g, m;
+      while ((m = re.exec(html))) out.push({ n: m[1], title: m[2].replace(/\\'/g, "'"), path: m[3] });
+      return out;
     });
   }
-  refresh(); setInterval(refresh, 3000);
+  function csvDownload(rows, name) {
+    var text = rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click();
+  }
+
+  function show(t) {
+    $('signin').hidden = true; $('main').hidden = false;
+    $('url').textContent = t.joinUrl.replace(/^https?:\/\//, '');
+    lectures().then(function (ls) {
+      $('lectures').innerHTML = ls.map(function (l) {
+        return '<div class="lect"><span>' + l.n + ' · ' + l.title + '</span><a class="btn" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></div>';
+      }).join('') || '<p class="muted">No lectures found.</p>';
+    });
+    if (B.kind === 'cloud') {
+      $('sessionbox').hidden = false;
+      $('session').textContent = t.session || 'none yet';
+      $('datafile').textContent = 'Stored in Firebase under this class session. Download the CSVs after class.';
+      $('csv').onclick = function (e) { e.preventDefault(); B.exportRows('answers').then(function (r) { csvDownload(r, 'answers_' + B.session() + '.csv'); }); };
+      $('att').onclick = function (e) { e.preventDefault(); B.exportRows('attendance').then(function (r) { csvDownload(r, 'attendance_' + B.session() + '.csv'); }); };
+      $('delete').hidden = false;
+      $('delete').onclick = function () {
+        if (!confirm('Delete all names, answers and away times of session ' + B.session() + ' from Firebase? Download the CSVs first; this cannot be undone.')) return;
+        B.deleteSession().then(function (sid) { $('datafile').textContent = 'Session ' + sid + ' deleted from Firebase. Start a new class before the next lecture.'; });
+      };
+      if (!t.session) startSession();
+    } else {
+      $('clear').hidden = false;
+      $('datafile').textContent = t.dataNote;
+      $('csv').href = B.exportUrl('answers'); $('att').href = B.exportUrl('attendance');
+      $('clear').onclick = function () {
+        if (confirm('Clear all answers collected so far?')) B.clear();
+      };
+    }
+    watchRoster();
+  }
+  function watchRoster() {
+    if (stopRoster) stopRoster();
+    stopRoster = B.roster(function (people) {
+      $('count').textContent = people.length;
+      var nowAway = people.filter(function (p) { return p.now; }).length;
+      $('awaycount').textContent = nowAway ? '· 👀 ' + nowAway + ' away now' : '';
+      $('roster').innerHTML = people.map(function (p) {
+        var s = document.createElement('span'); s.className = 'chip person' + (p.now ? ' now' : '');
+        s.textContent = p.name;
+        if (p.away) { var a = document.createElement('span'); a.className = 'away'; a.textContent = '👀 ' + p.away + '× · ' + fmt(p.awayMs); s.appendChild(a); }
+        return s.outerHTML;
+      }).join('');
+    });
+  }
+  function startSession() {
+    return B.startSession().then(function (sid) { $('session').textContent = sid; watchRoster(); }).catch(notTeacher);
+  }
+  $('newsession').onclick = function () {
+    if (confirm('Start a new class session? Students will need to join again; earlier answers stay stored under the old session.')) startSession();
+  };
+
+  function notTeacher(e) {
+    if (!/permission/i.test(e && e.message || '')) { $('err').textContent = e.message; return; }
+    var uid = (window.firebase && firebase.auth && firebase.app().auth().currentUser || {}).uid || '?';
+    $('err').textContent = 'This Google account is not yet allowed to run the class.';
+    $('setup').hidden = false;
+    $('setup').innerHTML = '<b>One-time setup:</b> your teacher ID (UID) is <code>' + uid + '</code>. ' +
+      'Copy the security rules below and paste them into Firebase console → Realtime Database → Rules → Publish. Then reload this page.' +
+      '<p><button id="copyrules">Copy rules with my UID</button> <span id="copied" class="muted small"></span></p>';
+    $('copyrules').onclick = function () {
+      fetch(B.url('classroom/firebase/database.rules.json')).then(function (r) { return r.text(); }).then(function (t) {
+        return navigator.clipboard.writeText(t.split('TEACHER_UID').join(uid));
+      }).then(function () { $('copied').textContent = 'Copied ✓'; }, function () { $('copied').textContent = 'Copy failed: open classroom/firebase/database.rules.json and replace TEACHER_UID by hand.'; });
+    };
+  }
+
+  function start(interactive) {
+    return B.teacher(interactive).then(show).catch(function (e) {
+      if (B.kind === 'cloud' && /Sign in/.test(e.message)) { $('signin').hidden = false; return; }
+      $('main').hidden = true; notTeacher(e);
+      if (!/permission/i.test(e.message)) $('err').textContent = e.message;
+      else { $('main').hidden = false; }
+    });
+  }
+  $('google').onclick = function () { $('err').textContent = ''; start(true); };
+  start(false);
 })();
 </script>
 </body>

@@ -1,0 +1,126 @@
+"""Simulated live class against the Firebase emulator: 1 teacher + 3 students in separate browser contexts."""
+import json, pathlib, sys, time, urllib.request
+from playwright.sync_api import sync_playwright
+
+SITE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8605/'
+Q = 'backend=cloud&emulator=1'
+RULES = (pathlib.Path(__file__).resolve().parent.parent / 'database.rules.json').read_text()
+exe = sorted(pathlib.Path.home().glob('Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell'))[-1]
+ok = fail = 0
+def check(name, cond, detail=''):
+    global ok, fail
+    if cond: ok += 1; print('ok  ', name)
+    else: fail += 1; print('FAIL', name, detail)
+
+def put_rules(uid):
+    req = urllib.request.Request('http://127.0.0.1:9000/.settings/rules.json?ns=demo-uacb604', data=RULES.replace('TEACHER_UID', uid).encode(),
+                                 method='PUT', headers={'Authorization': 'Bearer owner'})
+    urllib.request.urlopen(req).read()
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=str(exe))
+    errors = []
+    def ctx():
+        c = b.new_context(viewport={'width': 1280, 'height': 760}); pg = c.new_page()
+        pg.on('pageerror', lambda e: errors.append(str(e)))
+        return pg
+    urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:9000/.json?ns=demo-uacb604', method='DELETE', headers={'Authorization': 'Bearer owner'})).read()
+    put_rules('nobody-yet')
+    T = ctx()
+    T.goto(SITE + 'classroom/teacher.html?' + Q)
+    T.wait_for_selector('#google', state='visible', timeout=20000)
+    check('teacher page asks for Google sign-in', T.is_visible('#google'))
+    T.click('#google')
+    T.wait_for_selector('#setup:not([hidden])', timeout=20000)
+    uid = T.inner_text('#setup code')
+    check('unauthorised account is told its UID and shown the setup step', len(uid) > 10, uid)
+    put_rules(uid)                       # = teacher pastes the rules into the console
+    T.reload(); T.wait_for_selector('#main:not([hidden])', timeout=20000)
+    T.wait_for_function("document.getElementById('session').textContent.match(/\\d{4}-/)", timeout=20000)
+    check('signed-in teacher starts a class session', True, T.inner_text('#session'))
+    T.wait_for_selector('#lectures .lect', timeout=10000)
+    n_lect = T.locator('#lectures .lect').count()
+    check('lecture list read from the home page (15 lectures)', n_lect == 15, n_lect)
+    check('join address shown', 'classroom/join.html' in T.inner_text('#url'), T.inner_text('#url'))
+
+    names = ['Asha Kumar', 'Bhanu Prakash', 'Chitra Rao']
+    S = []
+    for nm in names:
+        s = ctx(); s.goto(SITE + 'classroom/join.html?' + Q)
+        s.fill('#name', nm); s.click('#go')
+        s.wait_for_selector('#wait:not([hidden])', timeout=20000)
+        S.append(s)
+    check('three students joined and are waiting', True)
+    T.wait_for_function("document.getElementById('count').textContent === '3'", timeout=20000)
+    check('teacher roster shows 3 students', T.inner_text('#count') == '3', T.inner_text('#roster'))
+
+    # teacher presents lecture 3.1
+    with T.expect_navigation():
+        T.click("#lectures .lect:has-text('3.1') a")
+    T.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
+    for s in S:
+        s.wait_for_url('**/unit03/3.1_command_line_basics.html**', timeout=30000)
+        s.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
+    check('students jumped to the lecture the teacher opened', True)
+    quiz = T.evaluate("[...document.querySelectorAll('.slides>section')].findIndex(s=>s.querySelector('#q1'))")
+    T.evaluate(f'Reveal.slide({quiz})')
+    time.sleep(2)
+    idx = [s.evaluate('Reveal.getIndices().h') for s in S]
+    check('students follow the teacher to the quiz slide', all(i == quiz for i in idx), (quiz, idx))
+    # answers: Asha right, Bhanu wrong, Chitra right then tries to change
+    S[0].click('#q1 button:has-text("/home/student/project/results")')
+    S[1].click('#q1 button:has-text("../results")')
+    S[2].click('#q1 button:has-text("/home/student/project/results")')
+    time.sleep(0.5)
+    S[2].evaluate("Live.report(document.getElementById('q1'), 'quiz1', 'x', false, 'changed my mind')")   # bypassing the UI lock
+    time.sleep(2)
+    chip = T.inner_text('#live-chip')
+    check('teacher chip counts 3 answered on this slide', '3 answered' in chip, chip)
+    # Bhanu switches away
+    S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
+    time.sleep(2)
+    chip = T.inner_text('#live-chip')
+    check('teacher sees 1 student away now', '1 away now' in chip, chip)
+    S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
+    time.sleep(2)
+    check('away count clears when the student comes back', 'away now' not in T.inner_text('#live-chip'), T.inner_text('#live-chip'))
+    # move on: results overlay
+    T.evaluate('Reveal.next()')
+    T.wait_for_selector('#live-overlay', timeout=15000)
+    ov = T.inner_text('#live-overlay')
+    check('results overlay lists the right students', 'Asha Kumar' in ov and 'Chitra Rao' in ov and '2 of 3 correct' in ov, ov[:300])
+    check('changed answer did not count (Chitra still right)', ov.count('Chitra Rao') == 1)
+    T.keyboard.press('Escape')
+    res = T.evaluate("LiveBackend.results(LiveBackend.DECK, null)")
+    board = {r['name']: (r['correct'], r['attempted']) for r in res['board']}
+    check('leaderboard: Asha 1/1, Chitra 1/1, Bhanu 0/1', board.get('Asha Kumar') == (1, 1) and board.get('Chitra Rao') == (1, 1) and board.get('Bhanu Prakash') == (0, 1), board)
+    rows = T.evaluate("LiveBackend.exportRows('answers')")
+    check('answers CSV has 3 rows + header', len(rows) == 4, rows)
+    att = T.evaluate("LiveBackend.exportRows('attendance')")
+    bh = [r for r in att if r[0] == 'Bhanu Prakash']
+    check('attendance CSV records Bhanu left the slides once', bh and bh[0][2] == 1 and bh[0][3] >= 1, att)
+    # a student cannot drive the slides
+    S[0].evaluate("Reveal.slide(0)")
+    time.sleep(1)
+    check('student cannot move the teacher', T.evaluate('Reveal.getIndices().h') != 0)
+    # shared computer: change name gives a new identity
+    S[0].goto(SITE + 'classroom/join.html?' + Q)
+    S[0].wait_for_selector('#back:not([hidden])', timeout=20000)
+    check('a remembered student is asked to confirm, not sent into the lecture', 'Asha Kumar' in S[0].inner_text('#back') and 'join.html' in S[0].url)
+    S[0].click('#other'); S[0].wait_for_url('**change=1**', timeout=15000)
+    S[0].wait_for_selector('#f:not([hidden])', timeout=15000)
+    S[0].fill('#name', 'Divya S'); S[0].click('#go'); S[0].wait_for_function("location.pathname.includes('/unit03/') || !document.getElementById('wait').hidden", timeout=20000)
+    time.sleep(1)
+    res = T.evaluate("LiveBackend.results(LiveBackend.DECK, null)")
+    check('new student on the shared computer is a separate person (4 in class)', res['students'] == 4, res['students'])
+    # the not-you link in the lecture chip exists for students
+    S[1].wait_for_selector('#live-chip .live-notme', timeout=10000)
+    check('students see a (not you?) link in the lecture', True)
+    T.goto(SITE + 'classroom/teacher.html?' + Q); T.wait_for_selector('#delete:not([hidden])', timeout=20000)
+    T.on('dialog', lambda d: d.accept())
+    T.click('#delete'); T.wait_for_function("document.getElementById('datafile').textContent.includes('deleted')", timeout=20000)
+    left = T.evaluate("firebase.app().database().ref('sessions/' + LiveBackend.session()).get().then(s => s.exists())")
+    check('teacher can delete the session data after class', left is False, left)
+    check('no JavaScript errors anywhere', not errors, errors[:3])
+    b.close()
+print(f'\n{ok} passed, {fail} failed')

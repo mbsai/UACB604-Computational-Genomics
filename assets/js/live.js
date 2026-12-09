@@ -1,47 +1,84 @@
-/* UACB-604 live classroom client.
- * Solo mode (no ?role=...): does nothing, slides work offline / on GitHub Pages.
- * ?role=teacher&key=...   : broadcasts the current slide, shows results with names when you leave a slide.
- * ?role=student           : follows the teacher's slide, sends answers to games and quizzes.
+/* UACB-604 live classroom client (runs inside every lecture deck).
+ * Solo mode (no ?role=...): does nothing and loads nothing extra; slides work offline / on GitHub Pages.
+ * ?role=teacher : broadcasts the current slide, shows results with names when you leave a slide.
+ * ?role=student : follows the teacher's slide, sends answers to games and quizzes, and reports
+ *                 when the student leaves the slides (tab hidden or another window in front).
+ * The connection itself (Firebase cloud or the laptop server) lives in live-backend.js.
  */
 (function (global) {
   'use strict';
   var params = new URLSearchParams(location.search);
   var inFrame = window.top !== window.self || params.has('receiver');   // speaker-view previews must stay passive
   var role = inFrame ? null : params.get('role');
-  var key = params.get('key') || '';
-  var deck = location.pathname.replace(/^\//, '');
-  var STORE = 'uacb604-student';
-  var me = null, sent = {};
+  var B = null, me = null, sent = {}, queued = [];
 
-  function loadMe() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
-  function post(path, body) {
-    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
-  }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
-
   var chip;
   function setChip(html) { if (!chip) { chip = el('div', null); chip.id = 'live-chip'; document.body.appendChild(chip); } chip.innerHTML = html; }
 
+  // load firebase-config.js + live-backend.js only in live mode
+  function loadBackend() {
+    if (global.LiveBackend) return Promise.resolve(global.LiveBackend);
+    var me = document.querySelector('script[src*="live.js"]');
+    var dir = me ? me.src.replace(/live\.js.*$/, '') : '../assets/js/';
+    function s(src) { return new Promise(function (res, rej) { var x = document.createElement('script'); x.src = src; x.onload = res; x.onerror = rej; document.head.appendChild(x); }); }
+    return s(dir + 'firebase-config.js').then(function () { return s(dir + 'live-backend.js'); }).then(function () { return global.LiveBackend; });
+  }
+
   // ------------------------------------------------------------ student
   function initStudent() {
-    me = loadMe();
-    if (!me || !me.id) { location.href = '/classroom/join.html'; return; }
     document.documentElement.classList.add('live-student');
     Reveal.configure({ controls: false, keyboard: false, touch: false, overview: false, hash: false, help: false });
     var t = document.getElementById('timer-chip'); if (t) t.style.display = 'none';
-    setChip('👤 ' + esc(me.name) + ' · connecting…');
-    var es = new EventSource('/api/events');
-    es.onopen = function () { setChip('👤 ' + esc(me.name) + ' · <span class="live-dot"></span> live'); };
-    es.onerror = function () { setChip('👤 ' + esc(me.name) + ' · reconnecting…'); };
-    es.onmessage = function (ev) {
-      var s = JSON.parse(ev.data);
-      if (!s.deck) return;
-      if (s.deck !== deck) { es.close(); location.href = '/' + s.deck + '?role=student'; return; }
-      var cur = Reveal.getIndices();
-      if (cur.h !== s.h || (cur.v || 0) !== s.v || (cur.f == null ? -1 : cur.f) !== s.f) Reveal.slide(s.h, s.v, s.f);
-    };
+    setChip('connecting…');
+    B.me().then(function (who) {
+      if (!who) { location.href = B.joinUrl(); return; }
+      me = who;
+      queued.splice(0).forEach(function (a) { send(a); });
+      setChip('👤 ' + esc(me.name) + ' · connecting…');
+      B.onState(function (s) {
+        if (!s || !s.deck) return;
+        if (s.deck !== B.DECK) { location.href = B.studentDeckUrl(s.deck); return; }
+        var cur = Reveal.getIndices();
+        if (cur.h !== s.h || (cur.v || 0) !== s.v || (cur.f == null ? -1 : cur.f) !== s.f) Reveal.slide(s.h, s.v, s.f);
+      }, function (down) {
+        setChip('👤 ' + esc(me.name) + ' <a href="#" class="live-notme">(not you?)</a> · ' + (down ? 'reconnecting…' : '<span class="live-dot"></span> live'));
+        var a = chip.querySelector('.live-notme');
+        if (a) a.onclick = function (e) {
+          e.preventDefault();
+          if (confirm('Leave the class as ' + me.name + ' and join under another name?')) B.changeName().then(function () { location.href = B.joinUrl(); });
+        };
+      });
+      trackFocus();
+    }).catch(function (e) { setChip('⚠ ' + esc(e.message || 'cannot reach the class')); });
+  }
+
+  // "left the slides": the tab is hidden, or another window stays in front for more than GRACE ms
+  function trackFocus() {
+    var GRACE = 3000, away = 0, awayMs = 0, since = null, timer = null;
+    function push(now) { B.focus(me, { away: away, awayMs: awayMs + (since ? Date.now() - since : 0), now: now }); }
+    function leave() { if (since) return; since = Date.now(); away++; push(true); }
+    function back() {
+      clearTimeout(timer); timer = null;
+      if (!since) return;
+      awayMs += Date.now() - since; since = null; push(false);
+    }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) leave(); else back(); });
+    window.addEventListener('blur', function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { if (!document.hasFocus()) leave(); }, GRACE);
+    });
+    window.addEventListener('focus', back);
+    push(false);
+  }
+
+  function send(a) {
+    a.deck = a.deck || B.DECK;
+    B.answer(me, a).catch(function (e) {
+      if (e && e.message === 'not-joined') { location.href = B.joinUrl(); return; }
+      sent[a.qid] = false;          // network hiccup: allow a retry
+    });
   }
 
   // ------------------------------------------------------------ teacher
@@ -80,10 +117,6 @@
     overlay.addEventListener('click', closeOverlay);
     document.body.appendChild(overlay);
   }
-  function fetchResults(slide) {
-    var q = '/api/results?key=' + encodeURIComponent(key) + '&deck=' + encodeURIComponent(deck) + (slide == null ? '' : '&slide=' + slide);
-    return fetch(q).then(function (r) { return r.json(); });
-  }
   function slideTitle(h) {
     var s = Reveal.getSlide(h); var t = s && s.querySelector('h2');
     return t ? t.textContent : 'Slide ' + (h + 1);
@@ -91,40 +124,38 @@
 
   function initTeacher() {
     document.documentElement.classList.add('live-teacher');
-    function broadcast() {
-      var i = Reveal.getIndices();
-      post('/api/state', { key: key, deck: deck, h: i.h, v: i.v || 0, f: i.f == null ? -1 : i.f }).then(function (r) {
-        if (r._status === 403) setChip('⚠ wrong teacher key');
-      });
-    }
-    Reveal.on('slidechanged', function (e) {
-      broadcast();
-      if (e.previousSlide) {
-        var prevH = Reveal.getIndices(e.previousSlide).h;
-        if (prevH === e.indexh) return;
-        var board = e.previousSlide.getAttribute('data-results') === 'board';
-        fetchResults(prevH).then(function (res) { if (res.questions && res.questions.length) showOverlay(slideTitle(prevH), res, board); });
+    setChip('connecting…');
+    B.teacher(false).then(function () {
+      function broadcast() {
+        var i = Reveal.getIndices();
+        B.setState({ deck: B.DECK, h: i.h, v: i.v || 0, f: i.f == null ? -1 : i.f }).catch(function (e) { setChip('⚠ ' + esc(e.message)); });
       }
-    });
-    Reveal.on('fragmentshown', broadcast);
-    Reveal.on('fragmenthidden', broadcast);
-    broadcast();
+      Reveal.on('slidechanged', function (e) {
+        broadcast();
+        if (e.previousSlide) {
+          var prevH = Reveal.getIndices(e.previousSlide).h;
+          if (prevH === e.indexh) return;
+          var board = e.previousSlide.getAttribute('data-results') === 'board';
+          B.results(B.DECK, prevH).then(function (res) { if (res.questions && res.questions.length) showOverlay(slideTitle(prevH), res, board); });
+        }
+      });
+      Reveal.on('fragmentshown', broadcast);
+      Reveal.on('fragmenthidden', broadcast);
+      broadcast();
+      Reveal.addKeyBinding({ keyCode: 76, key: 'L', description: 'Class leaderboard (whole lecture)' }, function () {
+        B.results(B.DECK, null).then(function (res) { showOverlay('Leaderboard: this lecture', res, true); });
+      });
+      B.onCounts(function (c) {
+        setChip('<span class="live-dot"></span> live · 👥 ' + c.joined + ' joined · ✍ ' + c.answered + ' answered this slide' +
+          (c.away ? ' · <b class="live-away">👀 ' + c.away + ' away now</b>' : ''));
+      }, function () { setChip('⚠ connection lost, retrying…'); });
+    }).catch(function (e) { setChip('⚠ ' + esc(e.message)); });
 
     // Any key closes the results overlay instead of moving the slides
     document.addEventListener('keydown', function (e) {
       if (!overlay) return;
       e.preventDefault(); e.stopImmediatePropagation(); closeOverlay();
     }, true);
-    Reveal.addKeyBinding({ keyCode: 76, key: 'L', description: 'Class leaderboard (whole lecture)' }, function () {
-      fetchResults(null).then(function (res) { showOverlay('Leaderboard: this lecture', res, true); });
-    });
-
-    var es = new EventSource('/api/events');
-    es.onmessage = function (ev) {
-      var s = JSON.parse(ev.data);
-      setChip('<span class="live-dot"></span> live · 👥 ' + s.joined + ' joined · ✍ ' + s.answered + ' answered this slide');
-    };
-    es.onerror = function () { setChip('⚠ server not reachable'); };
   }
 
   // ------------------------------------------------------------ public API
@@ -132,18 +163,21 @@
     role: role,
     isStudent: role === 'student',
     init: function () {
-      if (role === 'student') initStudent();
-      else if (role === 'teacher') initTeacher();
+      if (role !== 'student' && role !== 'teacher') return;
+      loadBackend().then(function (b) {
+        B = b;
+        if (role === 'student') initStudent(); else initTeacher();
+      }).catch(function () { setChip('⚠ could not load the live classroom'); });
     },
     /* report(el, qid, label, correct, answer): first answer per question counts */
     report: function (elm, qid, label, correct, answer) {
-      if (role !== 'student' || !me || sent[qid]) return;
+      if (role !== 'student' || sent[qid]) return;
       sent[qid] = true;
       var sec = elm && elm.closest ? elm.closest('section') : null;
       var slide = sec ? Reveal.getIndices(sec).h : Reveal.getIndices().h;
-      post('/api/answer', { id: me.id, deck: deck, slide: slide, qid: qid, label: label, correct: !!correct, answer: String(answer == null ? '' : answer) })
-        .then(function (r) { if (r._status === 401) location.href = '/classroom/join.html'; })
-        .catch(function () { sent[qid] = false; });
+      var a = { deck: B ? B.DECK : '', slide: slide, qid: qid, label: label, correct: !!correct, answer: String(answer == null ? '' : answer) };
+      if (!me) { queued.push(a); return; }
+      send(a);
     }
   };
   global.Live = Live;

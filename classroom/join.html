@@ -13,57 +13,57 @@
   <form id="f">
     <label for="name">Your full name</label>
     <input id="name" autocomplete="name" placeholder="e.g. Asha Kumar" maxlength="40" required>
-    <button type="submit">Join</button>
+    <button type="submit" id="go">Join</button>
     <p class="err" id="err"></p>
   </form>
+  <div id="back" hidden>
+    <p class="big">Welcome back, <b id="backname"></b>.</p>
+    <p><button id="continue">Continue as <span id="backname2"></span></button></p>
+    <p class="muted"><a href="#" id="other">Not you? Join as someone else</a> (on a shared computer, always do this).</p>
+  </div>
   <div id="wait" hidden>
     <p class="big">✓ You're in, <b id="me"></b>.</p>
     <p class="muted">Waiting for your teacher to start the lecture… Your screen will follow the slides automatically.</p>
-    <p class="muted small">Not you? <a href="#" id="change">Change name</a></p>
+    <p class="muted small">Not you? <a href="#" id="change">Change name</a> (use this on a shared computer).</p>
   </div>
 </main>
+<script src="../assets/js/firebase-config.js"></script>
+<script src="../assets/js/live-backend.js"></script>
 <script>
 (function () {
-  var KEY = 'uacb604-student';
-  function load() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
-  function store(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }
-  function forget() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  var B = window.LiveBackend;
+  var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
-  var f = document.getElementById('f'), err = document.getElementById('err');
 
-  function goWhenReady() {
-    f.hidden = true; document.getElementById('wait').hidden = false;
-    document.getElementById('me').textContent = load().name;
-    var es = new EventSource('/api/events');
-    es.onmessage = function (ev) {
-      var s = JSON.parse(ev.data);
-      if (s.deck) { es.close(); location.href = '/' + s.deck + '?role=student'; }
-    };
+  function waitForLecture(me) {
+    $('f').hidden = true; $('back').hidden = true; $('wait').hidden = false;
+    $('me').textContent = me.name;
+    B.onState(function (s) { if (s && s.deck) location.href = B.studentDeckUrl(s.deck); });
   }
 
-  var me = load();
-  if (me && me.id && !params.has('change')) {
-    fetch('/api/whoami?id=' + encodeURIComponent(me.id)).then(function (r) { return r.json(); }).then(function (r) {
-      if (r.ok) goWhenReady(); else { document.getElementById('name').value = me.name || ''; }
-    });
-  } else if (me) {
-    document.getElementById('name').value = me.name || '';
+  $('name').value = B.savedName();
+  if (!params.has('change')) {
+    // a remembered student must confirm: on a shared lab computer it may be someone else
+    B.me().then(function (me) {
+      if (!me) return;
+      $('f').hidden = true; $('back').hidden = false;
+      $('backname').textContent = me.name; $('backname2').textContent = me.name;
+      $('continue').onclick = function () { waitForLecture(me); };
+    }).catch(function (e) { $('err').textContent = e.message; });
   }
 
-  f.addEventListener('submit', function (e) {
-    e.preventDefault(); err.textContent = '';
-    fetch('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: document.getElementById('name').value }) })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        if (r.error) { err.textContent = r.error; return; }
-        store({ id: r.id, name: r.name }); goWhenReady();
-      })
-      .catch(function () { err.textContent = 'Cannot reach the class server. Check the address with your teacher.'; });
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault(); $('err').textContent = ''; $('go').disabled = true;
+    B.join($('name').value).then(waitForLecture).catch(function (e) {
+      $('err').textContent = /fetch|network/i.test(e.message) ? 'Cannot reach the class. Check the address with your teacher.' : e.message;
+    }).then(function () { $('go').disabled = false; });
   });
-  document.getElementById('change').addEventListener('click', function (e) {
-    e.preventDefault(); forget(); location.href = location.pathname + '?change=1';
-  });
+  function someoneElse(e) {
+    e.preventDefault();
+    B.changeName().then(function () { location.href = B.joinUrl().replace(/\?.*$/, '') + '?change=1' + B.extra(); });
+  }
+  $('change').addEventListener('click', someoneElse);
+  $('other').addEventListener('click', someoneElse);
 })();
 </script>
 </body>

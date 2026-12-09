@@ -1,0 +1,48 @@
+// Security-rule tests against the Firebase emulator (run with: firebase emulators:exec).
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import fs from 'node:fs';
+const rulesPath = process.argv[2];
+const T = 'teacher-uid';
+const rules = fs.readFileSync(rulesPath, 'utf8').replaceAll('TEACHER_UID', T);
+const env = await initializeTestEnvironment({ projectId: 'demo-uacb604', database: { rules, host: '127.0.0.1', port: 9000 } });
+const db = (uid) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).database();
+const S = 'sessions/s1';
+let pass = 0, fail = 0;
+async function t(name, p) { try { await p; pass++; console.log('ok  ', name); } catch (e) { fail++; console.log('FAIL', name, '-', e.message); } }
+const ts = { '.sv': 'timestamp' };
+const ans = { slide: 3, label: 'Quiz 1', correct: true, answer: 'B', time: ts };
+
+await t('teacher writes current session', assertSucceeds(db(T).ref('current').set({ session: 's1', started: ts })));
+await t('student cannot write current session', assertFails(db('a').ref('current').set({ session: 'x', started: ts })));
+await t('signed-out user cannot read current', assertFails(db(null).ref('current').get()));
+await t('student reads current session', assertSucceeds(db('a').ref('current').get()));
+await t('teacher writes slide state', assertSucceeds(db(T).ref(S + '/state').set({ deck: 'unit03~3_1', h: 2, v: 0, f: -1 })));
+await t('student cannot write slide state', assertFails(db('a').ref(S + '/state').set({ deck: 'x', h: 9, v: 0, f: -1 })));
+await t('student reads slide state', assertSucceeds(db('a').ref(S + '/state').get()));
+await t('student joins with own name', assertSucceeds(db('a').ref(S + '/students/a').set({ name: 'Asha Kumar', joined: ts })));
+await t('student B joins', assertSucceeds(db('b').ref(S + '/students/b').set({ name: 'Bhanu', joined: ts })));
+await t('student cannot write another student', assertFails(db('a').ref(S + '/students/b').set({ name: 'Hacked', joined: ts })));
+await t('name too short rejected', assertFails(db('c').ref(S + '/students/c').set({ name: 'X', joined: ts })));
+await t('name too long rejected', assertFails(db('c').ref(S + '/students/c').set({ name: 'X'.repeat(41), joined: ts })));
+await t('extra fields rejected', assertFails(db('c').ref(S + '/students/c').set({ name: 'Chitra', joined: ts, admin: true })));
+await t('student cannot read the roster', assertFails(db('a').ref(S + '/students').get()));
+await t('student reads own record', assertSucceeds(db('a').ref(S + '/students/a').get()));
+await t('student submits first answer', assertSucceeds(db('a').ref(S + '/answers/a/unit03~3_1/quiz1').set(ans)));
+await t('second answer to same question is locked', assertFails(db('a').ref(S + '/answers/a/unit03~3_1/quiz1').set({ ...ans, correct: false })));
+await t('answer cannot be deleted', assertFails(db('a').ref(S + '/answers/a/unit03~3_1/quiz1').remove()));
+await t('cannot answer as someone else', assertFails(db('a').ref(S + '/answers/b/unit03~3_1/quiz1').set(ans)));
+await t('cannot answer without joining', assertFails(db('z').ref(S + '/answers/z/unit03~3_1/quiz1').set(ans)));
+await t('client-chosen time rejected', assertFails(db('a').ref(S + '/answers/a/unit03~3_1/quiz2').set({ ...ans, time: 12345 })));
+await t('bad answer shape rejected', assertFails(db('a').ref(S + '/answers/a/unit03~3_1/quiz3').set({ slide: 'x', label: 1, correct: 'yes', answer: 'B', time: ts })));
+await t('student cannot read others answers', assertFails(db('b').ref(S + '/answers/a').get()));
+await t('student cannot read all answers', assertFails(db('a').ref(S + '/answers').get()));
+await t('student writes own focus', assertSucceeds(db('a').ref(S + '/focus/a').set({ away: 2, awayMs: 4000, now: false })));
+await t('student cannot write others focus', assertFails(db('a').ref(S + '/focus/b').set({ away: 0, awayMs: 0, now: false })));
+await t('student cannot read focus', assertFails(db('a').ref(S + '/focus').get()));
+await t('teacher reads whole session', assertSucceeds(db(T).ref(S).get()));
+await t('teacher deletes session', assertSucceeds(db(T).ref(S).remove()));
+await t('nothing at the root for students', assertFails(db('a').ref('/').get()));
+await t('students cannot create new top-level data', assertFails(db('a').ref('other').set(1)));
+await env.cleanup();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

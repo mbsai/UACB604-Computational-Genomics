@@ -1,0 +1,58 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "current": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'TEACHER_UID'",
+      ".validate": "newData.hasChildren(['session', 'started']) && newData.child('session').isString() && newData.child('session').val().length <= 40"
+    },
+
+    "sessions": {
+      "$sid": {
+        ".read": "auth != null && auth.uid === 'TEACHER_UID'",
+        ".write": "auth != null && auth.uid === 'TEACHER_UID'",
+
+        "state": {
+          ".read": "auth != null",
+          ".validate": "newData.hasChildren(['deck', 'h', 'v', 'f']) && newData.child('deck').isString() && newData.child('h').isNumber() && newData.child('v').isNumber() && newData.child('f').isNumber()"
+        },
+
+        "students": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 'joined']) && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 40 && newData.child('joined').isNumber()",
+            "name": { ".validate": true },
+            "joined": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "answers": {
+          "$uid": {
+            "$deck": {
+              "$qid": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($sid).child('students').child($uid).exists()",
+                ".validate": "newData.hasChildren(['slide', 'label', 'correct', 'answer', 'time']) && newData.child('slide').isNumber() && newData.child('label').isString() && newData.child('label').val().length <= 200 && newData.child('correct').isBoolean() && newData.child('answer').isString() && newData.child('answer').val().length <= 200 && newData.child('time').val() === now",
+                "slide": { ".validate": true }, "label": { ".validate": true }, "correct": { ".validate": true },
+                "answer": { ".validate": true }, "time": { ".validate": true },
+                "$other": { ".validate": false }
+              }
+            }
+          }
+        },
+
+        "focus": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($sid).child('students').child($uid).exists()",
+            ".validate": "newData.hasChildren(['away', 'awayMs', 'now']) && newData.child('away').isNumber() && newData.child('awayMs').isNumber() && newData.child('now').isBoolean()",
+            "away": { ".validate": true }, "awayMs": { ".validate": true }, "now": { ".validate": true },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}

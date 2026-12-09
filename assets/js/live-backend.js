@@ -1,0 +1,322 @@
+/* UACB-604 live classroom: connection layer shared by the slides, the join page and the teacher page.
+ *
+ * Two interchangeable backends:
+ *   'cloud'  : Firebase Realtime Database (used on GitHub Pages). Every device connects out to Google,
+ *              so it works on campus Wi-Fi that blocks device-to-device traffic.
+ *   'server' : classroom/server.py on the teacher's laptop (the offline backup).
+ * Chosen by ?backend=cloud|server, otherwise by host: *.github.io → cloud, anything else → server.
+ * ?emulator=1 points the cloud backend at a local Firebase emulator (for testing only).
+ */
+(function (global) {
+  'use strict';
+  var SDK = 'https://www.gstatic.com/firebasejs/13.3.0/';
+  var params = new URLSearchParams(location.search);
+  var STORE = 'uacb604-student', MODE = 'uacb604-backend';
+
+  // ---------------------------------------------------------------- where am I?
+  // BASE = the site root that holds index.html, unitNN/ and classroom/ (e.g. /UACB604-Computational-Genomics/ on Pages)
+  var path = location.pathname;
+  var m = path.match(/^(.*?\/)(unit\d+\/|classroom\/)/);
+  var BASE = m ? m[1] : path.replace(/[^\/]*$/, '');
+  var DECK = (path.match(/(unit\d+\/[^\/]+\.html)$/) || [])[1] || null;
+
+  var backend = params.get('backend');
+  try { if (!backend) backend = sessionStorage.getItem(MODE); } catch (e) {}
+  if (!backend) backend = /\.github\.io$/.test(location.hostname) ? 'cloud' : 'server';
+  var emulator = params.get('emulator') === '1';
+  try { if (!emulator) emulator = sessionStorage.getItem(MODE + '-emu') === '1'; } catch (e) {}
+  try { sessionStorage.setItem(MODE, backend); if (emulator) sessionStorage.setItem(MODE + '-emu', '1'); } catch (e) {}
+
+  function extra() { return emulator ? '&emulator=1' : ''; }
+  function url(rel, query) { return BASE + rel + (query ? '?' + query : ''); }
+  // Firebase keys cannot contain . # $ [ ] / : encode reversibly ( . -> ,  / -> |  others -> _ )
+  function key(s) { return String(s).replace(/\./g, ',').replace(/\//g, '|').replace(/[#$\[\]]/g, '_'); }
+  function unkey(s) { return String(s).replace(/,/g, '.').replace(/\|/g, '/'); }
+  function loadMe() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+  function saveMe(v) { try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) {} }
+  function forgetMe() { try { localStorage.removeItem(STORE); } catch (e) {} }
+  function script(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // Build the results the projector shows (same shape as server.py's results_for)
+  function summarise(students, answers, deck, slide) {
+    var questions = {}, order = [], board = {};
+    answers.filter(function (a) { return a.deck === deck && (slide == null || a.slide === slide); })
+      .sort(function (a, b) { return a.time - b.time; })
+      .forEach(function (a) {
+        if (!questions[a.qid]) { questions[a.qid] = { qid: a.qid, label: a.label, right: [], wrong: [] }; order.push(a.qid); }
+        (a.correct ? questions[a.qid].right : questions[a.qid].wrong).push(a.name);
+        var b = board[a.sid] || (board[a.sid] = { name: a.name, correct: 0, attempted: 0 });
+        b.attempted++; if (a.correct) b.correct++;
+      });
+    var ranked = Object.keys(board).map(function (k) { return board[k]; })
+      .sort(function (x, y) { return y.correct - x.correct || x.attempted - y.attempted || x.name.toLowerCase().localeCompare(y.name.toLowerCase()); });
+    return { students: students, questions: order.map(function (q) { return questions[q]; }), board: ranked };
+  }
+
+  // ================================================================ server backend (classroom/server.py)
+  function ServerBackend() {
+    var teacherKey = params.get('key') || '';
+    function post(p, body) {
+      return fetch(url(p), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
+    }
+    function get(p) { return fetch(url(p)).then(function (r) { return r.json(); }); }
+    function events(cb, onerr) {
+      var es = new EventSource(url('api/events'));
+      es.onopen = function () { onerr && onerr(false); };
+      es.onerror = function () { onerr && onerr(true); };
+      es.onmessage = function (ev) { cb(JSON.parse(ev.data)); };
+      return function () { es.close(); };
+    }
+    return {
+      kind: 'server', BASE: BASE, DECK: DECK,
+      // --- student
+      me: function () {
+        var me = loadMe();
+        if (!me || !me.id) return Promise.resolve(null);
+        return get('api/whoami?id=' + encodeURIComponent(me.id)).then(function (r) { return r.ok ? me : null; });
+      },
+      savedName: function () { var me = loadMe(); return me && me.name || ''; },
+      join: function (name) {
+        return post('api/join', { name: name }).then(function (r) {
+          if (r.error) throw new Error(r.error);
+          var me = { id: r.id, name: r.name }; saveMe(me); return me;
+        });
+      },
+      changeName: function () { forgetMe(); return Promise.resolve(); },
+      onState: function (cb, onerr) { return events(function (s) { cb(s.deck ? s : null); }, onerr); },
+      answer: function (me, rec) {
+        return post('api/answer', Object.assign({ id: me.id }, rec)).then(function (r) {
+          if (r._status === 401) throw new Error('not-joined');
+        });
+      },
+      focus: function (me, f) { return post('api/focus', Object.assign({ id: me.id }, f)).catch(function () {}); },
+      // --- teacher
+      teacher: function () {
+        return get('api/info?key=' + encodeURIComponent(teacherKey)).then(function (info) {
+          if (info.error) throw new Error('Wrong or missing teacher key. Use the teacher link printed by the server.');
+          return { name: 'teacher', joinUrl: info.url + '/', dataNote: 'Saved automatically to ' + info.data_file };
+        });
+      },
+      teacherQuery: function () { return 'role=teacher&key=' + encodeURIComponent(teacherKey); },
+      setState: function (s) {
+        return post('api/state', Object.assign({ key: teacherKey }, s)).then(function (r) { if (r._status === 403) throw new Error('wrong teacher key'); });
+      },
+      onCounts: function (cb, onerr) { return events(function (s) { cb({ joined: s.joined, answered: s.answered, away: s.away || 0 }); }, onerr); },
+      results: function (deck, slide) {
+        return get('api/results?key=' + encodeURIComponent(teacherKey) + '&deck=' + encodeURIComponent(deck) + (slide == null ? '' : '&slide=' + slide));
+      },
+      roster: function (cb) {
+        function pull() { get('api/roster?key=' + encodeURIComponent(teacherKey)).then(function (r) { if (r.people) cb(r.people); }).catch(function () {}); }
+        pull(); var t = setInterval(pull, 3000); return function () { clearInterval(t); };
+      },
+      exportUrl: function (what) { return url('api/export' + (what === 'attendance' ? '_attendance' : '') + '.csv?key=' + encodeURIComponent(teacherKey)); },
+      clear: function () { return post('api/clear', { key: teacherKey }); }
+    };
+  }
+
+  // ================================================================ cloud backend (Firebase)
+  function CloudBackend() {
+    var app, auth, db, sv, ready, session = null;
+    function init() {
+      if (ready) return ready;
+      var cfg = global.UACB_FIREBASE || {};
+      if (emulator) cfg = { apiKey: 'demo-key', authDomain: 'localhost', projectId: 'demo-uacb604', databaseURL: 'http://127.0.0.1:9000?ns=demo-uacb604' };
+      if (!cfg.apiKey) return (ready = Promise.reject(new Error('The cloud classroom is not set up yet (assets/js/firebase-config.js).')));
+      ready = script(SDK + 'firebase-app-compat.js')
+        .then(function () { return Promise.all([script(SDK + 'firebase-auth-compat.js'), script(SDK + 'firebase-database-compat.js')]); })
+        .then(function () {
+          app = global.firebase.initializeApp(cfg);
+          auth = app.auth(); db = app.database();
+          if (emulator) { auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); db.useEmulator('127.0.0.1', 9000); }
+          sv = global.firebase.database.ServerValue.TIMESTAMP;
+          return new Promise(function (res) { var off = auth.onAuthStateChanged(function (u) { off(); res(u); }); });
+        });
+      return ready;
+    }
+    function currentSession() {
+      return db.ref('current').get().then(function (s) { session = s.exists() ? s.val().session : null; return session; });
+    }
+    function anon() { return auth.currentUser ? Promise.resolve(auth.currentUser) : auth.signInAnonymously().then(function (c) { return c.user; }); }
+    function S(p) { return db.ref('sessions/' + session + (p ? '/' + p : '')); }
+
+    return {
+      kind: 'cloud', BASE: BASE, DECK: DECK,
+      // --- student
+      me: function () {
+        return init().then(anon).then(currentSession).then(function (sid) {
+          if (!sid) return null;
+          return S('students/' + auth.currentUser.uid).get().then(function (s) {
+            return s.exists() ? { id: auth.currentUser.uid, name: s.val().name } : null;
+          });
+        });
+      },
+      savedName: function () { var me = loadMe(); return me && me.name || ''; },
+      join: function (name) {
+        name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        if (name.length < 2) return Promise.reject(new Error('Please enter your name'));
+        return init().then(anon).then(currentSession).then(function (sid) {
+          if (!sid) throw new Error('Your teacher has not started the class yet. Wait a moment and try again.');
+          return S('students/' + auth.currentUser.uid).set({ name: name, joined: sv });
+        }).then(function () { var me = { id: auth.currentUser.uid, name: name }; saveMe(me); return me; });
+      },
+      changeName: function () {   // shared lab computers: a fresh identity for the next student
+        forgetMe();
+        return init().then(function () { return auth.signOut(); });
+      },
+      onState: function (cb, onerr) {
+        var off = function () {};
+        init().then(anon).then(function () {
+          var cur = db.ref('current'), stateRef = null, stateCb = null;
+          var curCb = cur.on('value', function (s) {
+            var sid = s.exists() ? s.val().session : null;
+            if (stateRef) stateRef.off('value', stateCb);
+            session = sid;
+            if (!sid) { cb(null); return; }
+            stateRef = S('state');
+            stateCb = stateRef.on('value', function (st) { cb(st.exists() ? st.val() : null); }, function () { onerr && onerr(true); });
+          }, function () { onerr && onerr(true); });
+          db.ref('.info/connected').on('value', function (c) { onerr && onerr(!c.val()); });
+          off = function () { cur.off('value', curCb); if (stateRef) stateRef.off('value', stateCb); };
+        }).catch(function () { onerr && onerr(true); });
+        return function () { off(); };
+      },
+      answer: function (me, rec) {
+        return init().then(function () {
+          return S('answers/' + me.id + '/' + key(rec.deck) + '/' + key(rec.qid)).set({
+            slide: rec.slide, label: String(rec.label).slice(0, 200), correct: !!rec.correct, answer: String(rec.answer).slice(0, 200), time: sv
+          });
+        }).catch(function (e) {
+          if (/permission/i.test(e && e.message)) return;   // already answered (first answer is locked by the rules)
+          throw e;
+        });
+      },
+      focus: function (me, f) { return init().then(function () { return S('focus/' + me.id).set({ away: f.away, awayMs: Math.round(f.awayMs), now: !!f.now }); }).catch(function () {}); },
+      // --- teacher
+      teacher: function (interactive) {
+        return init().then(function (u) {
+          if (u && !u.isAnonymous) return u;
+          if (!interactive) throw new Error('Sign in as the teacher on the teacher page first.');
+          if (emulator) {
+            var tok = JSON.stringify({ sub: 'emulator-teacher', email: 'teacher@example.com', email_verified: true, name: 'Teacher' });
+            return auth.signInWithCredential(global.firebase.auth.GoogleAuthProvider.credential(tok)).then(function (c) { return c.user; });
+          }
+          return auth.signInWithPopup(new global.firebase.auth.GoogleAuthProvider()).then(function (c) { return c.user; });
+        }).then(function (u) {
+          return currentSession().then(function () {
+            // prove this account is the teacher (only the teacher may read a session); a wrong account gets 'permission denied'
+            return session ? S().child('students').limitToFirst(1).get() : null;
+          }).then(function () {
+            return { name: u.displayName || u.email || 'teacher', uid: u.uid, joinUrl: location.origin + BASE + 'classroom/join.html', session: session };
+          });
+        });
+      },
+      signOutTeacher: function () { return init().then(function () { return auth.signOut(); }); },
+      startSession: function () {
+        var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+        var sid = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+        return init().then(function () { return db.ref('current').set({ session: sid, started: sv }); })
+          .then(function () { session = sid; return sid; });
+      },
+      session: function () { return session; },
+      teacherQuery: function () { return 'role=teacher' + extra(); },
+      setState: function (s) {
+        return init().then(function () { if (!session) return currentSession(); }).then(function () {
+          if (!session) throw new Error('no class session: start one on the teacher page');
+          return S('state').set({ deck: s.deck, h: s.h, v: s.v || 0, f: s.f == null ? -1 : s.f, at: sv });
+        });
+      },
+      // one listener on the whole session feeds the chip, the roster and the results
+      _snap: null,
+      watch: function (cb, onerr) {
+        var self = this, ref = null, h = null;
+        init().then(function () { return session ? session : currentSession(); }).then(function () {
+          if (!session) { cb(null); return; }
+          ref = S(); h = ref.on('value', function (s) { self._snap = s.val() || {}; cb(self._snap); }, function (e) { onerr && onerr(e); });
+        });
+        return function () { if (ref) ref.off('value', h); };
+      },
+      flatten: function (snap) {
+        var students = snap.students || {}, out = [];
+        Object.keys(snap.answers || {}).forEach(function (uid) {
+          var decks = snap.answers[uid];
+          Object.keys(decks).forEach(function (dk) {
+            Object.keys(decks[dk]).forEach(function (qk) {
+              var a = decks[dk][qk];
+              out.push({ sid: uid, name: (students[uid] || {}).name || '?', deck: unkey(dk),
+                qid: unkey(qk), slide: a.slide, label: a.label, correct: a.correct, answer: a.answer, time: a.time });
+            });
+          });
+        });
+        return out;
+      },
+      counts: function (snap, deck, h) {
+        var students = snap.students || {}, focus = snap.focus || {}, answered = 0;
+        Object.keys(snap.answers || {}).forEach(function (uid) {
+          var d = (snap.answers[uid] || {})[key(deck)] || {};
+          if (Object.keys(d).some(function (q) { return d[q].slide === h; })) answered++;
+        });
+        return { joined: Object.keys(students).length, answered: answered,
+          away: Object.keys(focus).filter(function (u) { return focus[u].now; }).length };
+      },
+      onCounts: function (cb, onerr) {
+        var self = this;
+        return this.watch(function (snap) {
+          if (!snap) return;
+          var st = snap.state || {};
+          cb(self.counts(snap, st.deck || DECK, st.h || 0));
+        }, onerr);
+      },
+      results: function (deck, slide) {
+        var self = this;
+        return init().then(function () { return S().get(); }).then(function (s) {
+          var snap = s.val() || {};
+          return summarise(Object.keys(snap.students || {}).length, self.flatten(snap), deck, slide);
+        });
+      },
+      roster: function (cb) {
+        return this.watch(function (snap) {
+          if (!snap) { cb([]); return; }
+          var st = snap.students || {}, fo = snap.focus || {};
+          cb(Object.keys(st).map(function (u) {
+            var f = fo[u] || {};
+            return { name: st[u].name, away: f.away || 0, awayMs: f.awayMs || 0, now: !!f.now };
+          }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); }));
+        });
+      },
+      exportRows: function (what) {
+        var self = this;
+        return init().then(function () { return S().get(); }).then(function (s) {
+          var snap = s.val() || {};
+          if (what === 'attendance') {
+            var st = snap.students || {}, fo = snap.focus || {};
+            return [['name', 'joined', 'times_left_slides', 'seconds_away']].concat(Object.keys(st).map(function (u) {
+              var f = fo[u] || {};
+              return [st[u].name, new Date(st[u].joined).toISOString(), f.away || 0, Math.round((f.awayMs || 0) / 1000)];
+            }));
+          }
+          return [['time', 'name', 'lecture', 'slide', 'question', 'label', 'correct', 'answer']].concat(
+            self.flatten(snap).sort(function (a, b) { return a.time - b.time; }).map(function (a) {
+              return [new Date(a.time).toISOString(), a.name, a.deck, a.slide + 1, a.qid, a.label, a.correct ? 1 : 0, a.answer];
+            }));
+        });
+      },
+      clear: function () { return this.startSession(); },
+      deleteSession: function () {   // remove this session's names, answers and away times from Firebase
+        var sid = session;
+        return init().then(function () { return db.ref('sessions/' + sid).remove(); }).then(function () { return sid; });
+      }
+    };
+  }
+
+  var B = backend === 'cloud' ? CloudBackend() : ServerBackend();
+  B.url = url; B.extra = extra; B.emulator = emulator; B.summarise = summarise;
+  B.studentDeckUrl = function (deck) { return url(deck, 'role=student' + extra()); };
+  B.joinUrl = function () { return url('classroom/join.html', emulator ? 'emulator=1' : ''); };
+  global.LiveBackend = B;
+})(window);

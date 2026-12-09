@@ -33,6 +33,7 @@ COND = threading.Condition()
 STATE = {"deck": None, "h": 0, "v": 0, "f": -1}
 SEQ = [0]                      # bumps whenever something students/teacher should hear about
 STUDENTS = {}                  # id -> {"name", "joined"}
+FOCUS = {}                     # id -> {"away": times left the slides, "awayMs": total ms away, "now": away right now}
 ANSWERS = {}                   # (sid, deck, qid) -> record
 CONFIG = {"key": None, "data_file": None, "url": None}
 
@@ -47,13 +48,14 @@ def public_snapshot():
     """What every connected screen receives: where the teacher is and simple counts."""
     deck, h = STATE["deck"], STATE["h"]
     answered = {k[0] for k, a in ANSWERS.items() if a["deck"] == deck and a["slide"] == h}
-    return dict(STATE, seq=SEQ[0], joined=len(STUDENTS), answered=len(answered))
+    away = sum(1 for sid, f in FOCUS.items() if f.get("now") and sid in STUDENTS)
+    return dict(STATE, seq=SEQ[0], joined=len(STUDENTS), answered=len(answered), away=away)
 
 
 def save():
     if not CONFIG["data_file"]:
         return
-    data = {"students": STUDENTS, "answers": list(ANSWERS.values())}
+    data = {"students": STUDENTS, "answers": list(ANSWERS.values()), "focus": FOCUS}
     tmp = CONFIG["data_file"] + ".tmp"
     with open(tmp, "w") as fh:
         json.dump(data, fh, indent=1)
@@ -152,8 +154,26 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"url": CONFIG["url"], "lectures": list_lectures(), "data_file": CONFIG["data_file"]})
         if p == "/api/roster":
             with COND:
-                names = sorted((s["name"] for s in STUDENTS.values()), key=str.lower)
-            return self.send_json({"names": names})
+                people = sorted(({"name": s["name"], "away": FOCUS.get(i, {}).get("away", 0),
+                                  "awayMs": FOCUS.get(i, {}).get("awayMs", 0), "now": FOCUS.get(i, {}).get("now", False)}
+                                 for i, s in STUDENTS.items()), key=lambda x: x["name"].lower())
+            return self.send_json({"names": [x["name"] for x in people], "people": people})
+        if p == "/api/export_attendance.csv":
+            buf = io.StringIO()
+            w = csv.writer(buf)
+            w.writerow(["name", "joined", "times_left_slides", "seconds_away"])
+            with COND:
+                for i, st in sorted(STUDENTS.items(), key=lambda x: x[1]["name"].lower()):
+                    f = FOCUS.get(i, {})
+                    w.writerow([st["name"], st["joined"], f.get("away", 0), round(f.get("awayMs", 0) / 1000)])
+            body = buf.getvalue().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv")
+            self.send_header("Content-Disposition", "attachment; filename=class_attendance_%s.csv" % dt.date.today())
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if p == "/api/results":
             deck = q.get("deck", [""])[0]
             slide = q.get("slide", [None])[0]
@@ -230,6 +250,17 @@ class Handler(SimpleHTTPRequestHandler):
                     "time": dt.datetime.now().isoformat(timespec="seconds"),
                 }
                 save()
+            bump()
+            return self.send_json({"ok": True})
+        if p == "/api/focus":
+            sid = str(body.get("id", ""))
+            with COND:
+                if sid not in STUDENTS:
+                    return self.send_json({"error": "unknown student"}, 401)
+                try:
+                    FOCUS[sid] = {"away": int(body.get("away") or 0), "awayMs": int(body.get("awayMs") or 0), "now": bool(body.get("now"))}
+                except (TypeError, ValueError):
+                    return self.send_json({"error": "bad focus record"}, 400)
             bump()
             return self.send_json({"ok": True})
         # ---- teacher-only below
