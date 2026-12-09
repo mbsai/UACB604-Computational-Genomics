@@ -21,3 +21,6 @@ button.ghost, .btn.ghost { background: #fff; color: var(--accent); }
 .chip { background: var(--paper); border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-size: 15px; }
 .lect { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
 .lect .btn { margin: 0; padding: 6px 14px; }
+
+/* the hidden attribute must win over .btn and other display rules */
+[hidden] { display: none !important; }
