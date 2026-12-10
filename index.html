@@ -6,64 +6,123 @@
 <title>UACB-604 Computational Genomics</title>
 <link rel="stylesheet" href="classroom/classroom.css">
 <style>
-  body { padding-top: 4vh; }
-  .unit { margin: 0 0 8px; }
-  .lect { gap: 12px; flex-wrap: wrap; }
-  .lect .t { flex: 1 1 260px; }
-  .lect .t b { display: block; }
-  .lect .t span { color: var(--muted); font-size: 15px; }
-  .links { display: flex; gap: 8px; }
-  .soon { color: var(--muted); font-size: 15px; padding: 4px 0 4px 2px; }
-  .syl { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 15px; }
-  .syl th { text-align: left; font-size: 13px; text-transform: none; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 2px solid var(--line); }
-  .syl td { vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
-  .syl td.n { width: 3.2em; font-weight: 800; font-size: 17px; }
-  .syl td.u b { display: block; margin-bottom: 3px; }
-  .syl td.u span { color: var(--muted); font-size: 14px; line-height: 1.5; }
-  .syl td.s { width: 7.5em; text-align: right; white-space: nowrap; }
-  .syl tr.open td.n { color: var(--accent, #6b4fd8); }
-  .syl .go { font-weight: 600; font-size: 14px; }
+  body { display: block; padding: 0 24px 64px; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  /* hero: text left, a helix drawn from the phiX174 genome right */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 48px; align-items: center; padding: 64px 0 40px; }
+  .hero h1 { font-size: 52px; line-height: 1.05; letter-spacing: -.03em; margin: 12px 0 16px; }
+  .hero .lede { font-size: 19px; line-height: 1.55; color: var(--ink2); max-width: 34rem; margin: 0 0 28px; }
+  .hero .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .hero .actions .btn { margin: 0; }
+  .hero .note { font-size: 13px; color: var(--muted); margin: 12px 0 0; max-width: 34rem; }
+  .helix { justify-self: center; width: 100%; max-width: 300px; }
+  .helix svg { display: block; width: 100%; height: auto; font-family: var(--mono); }
+  .helix .rungs line { stroke: rgba(17, 24, 39, .10); stroke-width: 1; }
+  .helix text.nt-A { fill: var(--A); } .helix text.nt-C { fill: var(--C); } .helix text.nt-G { fill: var(--G); } .helix text.nt-T { fill: var(--T); }
+  .helix figcaption { font: 12px/1.4 var(--mono); color: var(--muted); text-align: center; margin-top: 8px; }
+  kbd { font: 12px/1 var(--mono); padding: 3px 6px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; background: var(--card); color: var(--ink2); }
+  .howto { font-size: 14px; color: var(--muted); margin: 20px 0 0; }
+  .hero .seqstrip.m { display: none; margin: 0 0 20px; }
+  /* panels */
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 32px; }
+  .panel + .panel, .unitsec { margin-top: 24px; }
+  .panel h2:first-child { margin-top: 0; }
+  .sechead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .sechead h2 { margin: 0; }
+  .sechead .meta { font: 13px var(--mono); color: var(--muted); }
+  /* the syllabus as a chromosome: 12 bands, a centromere between units 6 and 7, opened units filled */
+  .ideo { display: flex; align-items: center; gap: 0; margin: 4px 0 8px; }
+  .ideo .arm { display: flex; flex: 1; height: 28px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line2); background: var(--raised); }
+  .ideo .cen { width: 14px; height: 14px; flex: none; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); background: var(--raised); margin: 0 -1px; }
+  .ideo .band { flex: 1; display: flex; align-items: center; justify-content: center; font: 500 12px var(--mono); color: var(--muted); text-decoration: none;
+    border-left: 1px solid var(--line); transition: background-color 160ms var(--ease); }
+  .ideo .band:first-child { border-left: 0; }
+  .ideo .band.open { background: var(--accent); color: #fff; border-left-color: rgba(255,255,255,.25); }
+  .ideo a.band.open:hover { background: var(--accent-ink); }
+  .ideo-key { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+  .syl { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .syl td { vertical-align: top; padding: 16px 8px; border-top: 1px solid var(--line); }
+  .syl tr:first-child td { border-top: 0; }
+  .syl td.n { width: 48px; font: 500 15px/1.5 var(--mono); color: var(--muted); padding-left: 0; }
+  .syl td.u b { display: block; font-weight: 500; margin-bottom: 4px; }
+  .syl td.u span { color: var(--ink2); font-size: 14px; line-height: 1.6; }
+  .syl td.s { width: 120px; text-align: right; white-space: nowrap; padding-right: 0; }
+  .syl tr.open td.n { color: var(--accent-ink); }
+  .syl .go { font-weight: 500; font-size: 14px; text-decoration: none; }
+  .syl .go:hover { text-decoration: underline; }
   .syl .mn { display: none; }
-  @media (max-width: 640px) { .syl td.s { display: block; width: auto; text-align: left; padding-top: 0; } .syl tr { display: block; border-bottom: 1px solid var(--line); } .syl td { border: 0; display: block; } .syl td.n { display: none; } .syl .mn { display: inline; } .syl thead { display: none; } }
+  /* lectures */
+  .unit { margin: 0 0 16px; }
+  .unit .n { margin-right: 8px; }
+  .unitsec .lect { flex-wrap: wrap; padding: 16px 0; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; }
+  .unitsec .lect:first-of-type { border-top: 0; padding-top: 4px; }
+  .lect .t { flex: 1 1 280px; display: grid; grid-template-columns: 40px 1fr; column-gap: 8px; }
+  .lect .t .n { font-size: 14px; line-height: 1.6; }
+  .lect .t b { font-weight: 500; }
+  .lect .t span.d { grid-column: 2; color: var(--ink2); font-size: 14px; }
+  .links { display: flex; gap: 16px; align-items: center; justify-content: flex-end; }
+  .links .nb { width: 132px; }
+  .links .nb { font-size: 14px; text-decoration: none; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; }
+  .links .nb:hover { color: var(--accent-ink); }
+  .links .nb .n { font-size: 12px; }
+  footer { font-size: 14px; color: var(--muted); margin: 32px 0 0; line-height: 1.6; }
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 40px 0 24px; }
+    .hero h1 { font-size: 38px; }
+    .helix { display: none; }
+    .hero .seqstrip.m { display: block; }
+    .panel { padding: 20px; }
+  }
+  @media (max-width: 640px) { .syl td.s { display: block; width: auto; text-align: left; padding-top: 0; } .syl tr { display: block; border-top: 1px solid var(--line); } .syl tr:first-child { border-top: 0; } .syl td { border: 0; display: block; } .syl td.n { display: none; } .syl .mn { display: inline; } }
 </style>
 </head>
 <body>
-<main class="card wide">
-  <div class="course">UACB-604 · B.Sc. AI &amp; Computational Biology · Semester VI</div>
-  <h1>Computational Genomics</h1>
-  <p class="muted">Interactive lecture slides and Google Colab notebooks. Lecture <b>1.2</b> means Unit 1, Lecture 2.
-  In the slides use ← → to move, <b>F</b> for fullscreen and <b>Esc</b> for an overview. Slides marked <i>interactive</i> or <i>game</i> respond to you.</p>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <div class="course">UACB-604 · B.Sc. AI &amp; Computational Biology · Semester VI</div>
+      <h1>Computational Genomics</h1>
+      <div class="seqstrip m" data-seq="40"></div>
+      <p class="lede">Genomes read as data: sequences, reads, assemblies and the statistics behind them. Every lecture has interactive slides and a Google Colab notebook.</p>
+      <div class="actions">
+        <a id="joinlive" hidden class="btn" href="classroom/join.html">Join the live class</a>
+        <a class="btn ghost" href="https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Reference textbooks</a>
+      </div>
+      <p class="note">Textbooks open in Google Drive. Sign in with the Google account the folder is shared with</p>
+      <p class="howto">In the slides: <kbd>←</kbd> <kbd>→</kbd> to move, <kbd>F</kbd> full screen, <kbd>Esc</kbd> overview. Lecture 1.2 means Unit 1, Lecture 2</p>
+    </div>
+    <figure class="helix" data-helix style="margin:0"><figcaption>φX174 genome · first 30 base pairs</figcaption></figure>
+  </header>
 
-  <p class="row" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-    <a id="joinlive" hidden class="btn" href="classroom/join.html">Join the live class</a>
-    <a class="btn ghost" href="https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link" target="_blank" rel="noopener">📚 Reference textbooks</a>
-    <span class="muted small">Textbooks open in Google Drive: sign in with the Google account the folder is shared with.</span>
-  </p>
+  <section class="panel">
+    <div class="sechead"><h2>Syllabus</h2><span class="meta" id="openmeta"></span></div>
+    <div class="ideo" id="ideo" aria-label="Units of the course; filled units are open"></div>
+    <div class="ideo-key"><span>Unit 1</span><span>Unit 12</span></div>
+    <table class="syl" id="syllabus"><tbody></tbody></table>
+    <p class="muted small" id="opennote" style="margin:16px 0 0">Lecture slides and notebooks appear here unit by unit as the course goes on.</p>
+  </section>
 
-  <h2>Syllabus</h2>
-  <table class="syl" id="syllabus"><thead><tr><th>Unit</th><th>Topics</th><th></th></tr></thead><tbody></tbody></table>
-  <p class="muted small" id="opennote">Lecture slides and notebooks appear here unit by unit as the course goes on.</p>
-
-  <section class="unitsec" id="unit-1" hidden>
-  <h2 class="unit">Unit 1 · Genomes, omics and where the data lives</h2>
+  <section class="panel unitsec" id="unit-1" hidden>
+  <h2 class="unit"><span class="n">1</span>Genomes, omics and where the data lives</h2>
   <div id="u1"></div>
   </section>
 
-  <section class="unitsec" id="unit-2" hidden>
-  <h2 class="unit">Unit 2 · Sequencing technologies, file formats and data retrieval</h2>
+  <section class="panel unitsec" id="unit-2" hidden>
+  <h2 class="unit"><span class="n">2</span>Sequencing technologies, file formats and data retrieval</h2>
   <div id="u2"></div>
   </section>
 
-  <section class="unitsec" id="unit-3" hidden>
-  <h2 class="unit">Unit 3 · Linux and R for genomics</h2>
+  <section class="panel unitsec" id="unit-3" hidden>
+  <h2 class="unit"><span class="n">3</span>Linux and R for genomics</h2>
   <div id="u3"></div>
   </section>
 
-  <p class="muted small" style="margin-top:2em">Notebooks open in Google Colab (sign in with a Google account). For R notebooks choose <b>Runtime → Change runtime type → R</b>.
-  Reference books: Brown, <i>Genomes 5</i>; Pevsner, <i>Bioinformatics and Functional Genomics</i>; Akalin, <i>Computational Genomics with R</i>; Buffalo, <i>Bioinformatics Data Skills</i>.</p>
-</main>
+  <footer>Notebooks open in Google Colab (sign in with a Google account). For R notebooks choose <b>Runtime → Change runtime type → R</b>.
+  Reference books: Brown, <i>Genomes 5</i>; Pevsner, <i>Bioinformatics and Functional Genomics</i>; Akalin, <i>Computational Genomics with R</i>; Buffalo, <i>Bioinformatics Data Skills</i>.</footer>
+</div>
 <script src="assets/js/firebase-config.js"></script>
 <script src="assets/js/syllabus.js"></script>
+<script src="assets/js/genome-art.js"></script>
 <script>
 // show "Join the live class" when the cloud classroom is configured, or when served by the laptop server
 (function () {
@@ -93,8 +152,8 @@ var U3 = [
   ['3.5', 'Bioconductor packages', 'Biostrings, GenomicRanges, SummarizedExperiment, dplyr', 'unit03/3.5_bioconductor_packages.html', 'unit03/notebooks/3.5_bioconductor.ipynb', 'R']
 ];
 function render(list) { return list.map(function (l) {
-  return '<div class="lect"><div class="t"><b>' + l[0] + ' · ' + l[1] + '</b><span>' + l[2] + '</span></div>' +
-    '<div class="links"><a class="btn" href="' + l[3] + '">Slides</a><a class="btn ghost" href="' + COLAB + l[4] + '" target="_blank">Notebook (' + l[5] + ')</a></div></div>';
+  return '<div class="lect"><div class="t"><span class="n">' + l[0] + '</span><b>' + l[1] + '</b><span class="d">' + l[2] + '</span></div>' +
+    '<div class="links"><a class="btn ghost" href="' + l[3] + '">Slides</a><a class="nb" href="' + COLAB + l[4] + '" target="_blank" rel="noopener">Notebook <span class="n">' + l[5] + '</span></a></div></div>';
 }).join(''); }
 document.getElementById('u1').innerHTML = render(U1);
 document.getElementById('u2').innerHTML = render(U2);
@@ -114,8 +173,20 @@ document.getElementById('u3').innerHTML = render(U3);
       return '<tr' + (isOpen ? ' class="open"' : '') + '><td class="n">' + u.n + '</td><td class="u"><b><span class="mn">' + u.n + ' · </span>' + u.title + '</b><span>' + u.topics + '</span></td>' +
         '<td class="s">' + (isOpen ? '<a class="go" href="#unit-' + u.n + '">Lectures ↓</a>' : '') + '</td></tr>';
     }).join('');
-    document.getElementById('opennote').textContent = any ? 'Open units link to their lecture slides and notebooks below.'
-      : 'Lecture slides and notebooks appear here unit by unit as the course goes on.';
+    document.getElementById('opennote').textContent = any ? 'Open units link to their lecture slides and notebooks below'
+      : 'Lecture slides and notebooks appear here unit by unit as the course goes on';
+    // the chromosome bar: one band per unit, the centromere between units 6 and 7
+    var nOpen = 0;
+    function band(u) {
+      var on = !document.getElementById('unit-' + u.n) ? false : !document.getElementById('unit-' + u.n).hidden;
+      if (on) nOpen++;
+      var tip = 'Unit ' + u.n + ': ' + u.title + (on ? ' (open)' : '');
+      return on ? '<a class="band open" href="#unit-' + u.n + '" title="' + tip + '">' + u.n + '</a>'
+                : '<span class="band" title="' + tip + '">' + u.n + '</span>';
+    }
+    var S = window.UACB_SYLLABUS;
+    document.getElementById('ideo').innerHTML = '<div class="arm">' + S.slice(0, 6).map(band).join('') + '</div><div class="cen"></div><div class="arm">' + S.slice(6).map(band).join('') + '</div>';
+    document.getElementById('openmeta').textContent = nOpen + ' of ' + S.length + ' units open';
   }
   draw({});
   var emu = /[?&]emulator=1\b/.test(location.search);   // tests only

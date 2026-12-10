@@ -5,11 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Join Class</title>
 <link rel="stylesheet" href="classroom.css">
+<style>
+  body { align-items: center; padding: 24px 16px; }
+  .card { max-width: 460px; }
+  h1 { margin-bottom: 12px; }
+  .seqstrip { margin-bottom: 28px; }
+  #go { width: 100%; justify-content: center; margin-top: 16px; }
+  .state { display: flex; gap: 12px; align-items: flex-start; }
+  .state .mark { width: 32px; height: 32px; border-radius: 8px; background: #e8f5ee; color: var(--good); display: grid; place-items: center; flex: none; margin-top: 2px; }
+  .state .mark svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .state p { margin: 0 0 4px; }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink2); background: var(--raised); border-radius: 8px; padding: 8px 12px; margin: 16px 0 12px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  #continue { width: 100%; justify-content: center; }
+</style>
 </head>
 <body>
 <main class="card">
   <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Join the class</h1>
+  <div class="seqstrip" data-seq="44" data-from="30"></div>
   <form id="f">
     <label for="name">Your full name</label>
     <input id="name" autocomplete="name" placeholder="e.g. Asha Kumar" maxlength="40" required>
@@ -17,16 +32,22 @@
     <p class="err" id="err"></p>
   </form>
   <div id="back" hidden>
-    <p class="big">Welcome back, <b id="backname"></b>.</p>
+    <p class="big" style="margin:0 0 4px">Continue as <b id="backname"></b>?</p>
+    <p class="muted small" style="margin:0 0 4px">This device remembers you from an earlier class</p>
     <p><button id="continue">Continue as <span id="backname2"></span></button></p>
-    <p class="muted"><a href="#" id="other">Not you? Join as someone else</a> (on a shared computer, always do this).</p>
+    <p class="muted small"><a href="#" id="other">Not you? Join as someone else</a>. On a shared computer, always do this</p>
   </div>
   <div id="wait" hidden>
-    <p class="big">✓ You're in, <b id="me"></b>.</p>
-    <p class="muted">Waiting for your teacher to start the lecture… Your screen will follow the slides automatically.</p>
-    <p class="muted small">Not you? <a href="#" id="change">Change name</a> (use this on a shared computer).</p>
+    <div class="state">
+      <span class="mark"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <div><p class="big">You're in, <b id="me"></b></p>
+      <p class="muted small">Your screen follows the teacher's slides on its own</p></div>
+    </div>
+    <div class="live"><i></i>Waiting for the lecture to start</div>
+    <p class="muted small">Not you? <a href="#" id="change">Change name</a> (use this on a shared computer)</p>
   </div>
 </main>
+<script src="../assets/js/genome-art.js"></script>
 <script src="../assets/js/firebase-config.js"></script>
 <script src="../assets/js/live-backend.js"></script>
 <script>
@@ -34,6 +55,15 @@
   var B = window.LiveBackend;
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
+  // plain messages instead of raw Firebase errors; the classroom's own messages pass through
+  function friendly(e) {
+    var code = String((e && e.code) || ''), m = String((e && e.message) || e || '');
+    var raw = code || /firebase|auth\/|PERMISSION_DENIED/i.test(m);
+    if (/network|fetch|timeout|unavailable|offline/i.test(code + ' ' + m)) return 'Cannot reach the class. Check your internet connection and try again';
+    if (raw && /permission|denied/i.test(code + ' ' + m)) return 'No class is running right now. Wait for your teacher to start it, then try again';
+    if (raw) return 'Something went wrong. Reload the page and try again';
+    return m.replace(/\.$/, '');
+  }
 
   function waitForLecture(me) {
     $('f').hidden = true; $('back').hidden = true; $('wait').hidden = false;
@@ -49,13 +79,13 @@
       $('f').hidden = true; $('back').hidden = false;
       $('backname').textContent = me.name; $('backname2').textContent = me.name;
       $('continue').onclick = function () { waitForLecture(me); };
-    }).catch(function (e) { $('err').textContent = e.message; });
+    }).catch(function (e) { $('err').textContent = friendly(e); });
   }
 
   $('f').addEventListener('submit', function (e) {
     e.preventDefault(); $('err').textContent = ''; $('go').disabled = true;
     B.join($('name').value).then(waitForLecture).catch(function (e) {
-      $('err').textContent = /fetch|network/i.test(e.message) ? 'Cannot reach the class. Check the address with your teacher.' : e.message;
+      $('err').textContent = friendly(e);
     }).then(function () { $('go').disabled = false; });
   });
   function someoneElse(e) {
