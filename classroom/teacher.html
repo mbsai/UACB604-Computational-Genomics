@@ -63,6 +63,9 @@
         <h2>Teachers <span class="muted small">(you are the course admin)</span></h2>
         <div id="requests"></div>
         <div class="tlist" id="teachers"></div>
+        <h2>Units visible to students</h2>
+        <p class="small muted" style="margin:0 0 4px">The course home page always shows the syllabus. Tick a unit to show its lecture slides and notebooks there; it changes at once.</p>
+        <div class="tlist" id="published"></div>
       </div>
       <h2>In the lecture</h2>
       <ul class="small muted">
@@ -80,6 +83,7 @@
   <div class="setup" id="setup" hidden></div>
 </main>
 <script src="../assets/js/firebase-config.js"></script>
+<script src="../assets/js/syllabus.js"></script>
 <script src="../assets/js/live-backend.js"></script>
 <script>
 (function () {   // away-bubble switch, read by the lecture slides in this browser
@@ -170,6 +174,21 @@
     });
   }
 
+  // ---------- admin: which units the course home page shows to students
+  function watchPublished() {
+    var built = (lectureList || []).reduce(function (m, l) { m[l.n.split('.')[0]] = (m[l.n.split('.')[0]] || 0) + 1; return m; }, {});
+    B.watchPublished(function (open) {
+      $('published').innerHTML = (window.UACB_SYLLABUS || []).map(function (u) {
+        var n = built[u.n] || 0;
+        return '<div><label><input type="checkbox" data-unit="' + u.n + '"' + (open[u.n] ? ' checked' : '') + (n ? '' : ' disabled') + '> ' +
+          '<b>' + u.n + '</b> · ' + esc(u.title) + '</label><span class="muted">' + (n ? n + ' lectures' : 'not built yet') + '</span></div>';
+      }).join('');
+      $('published').querySelectorAll('[data-unit]').forEach(function (c) {
+        c.onchange = function () { B.setPublished(c.dataset.unit, c.checked).catch(function (e) { $('err').textContent = e.message; c.checked = !c.checked; }); };
+      });
+    });
+  }
+
   function loadClasses() {
     if (B.kind !== 'cloud') return;
     B.classes(me.role === 'admin').then(function (list) {
@@ -201,7 +220,7 @@
     me = t;
     $('signin').hidden = true; $('pending').hidden = true; $('main').hidden = false;
     $('url').textContent = t.joinUrl.replace(/^https?:\/\//, '');
-    lectures().then(function (ls) { lectureList = ls; drawLectures(); });
+    var lecturesReady = lectures().then(function (ls) { lectureList = ls; drawLectures(); });
     if (B.kind === 'cloud') {
       $('who').textContent = '· ' + t.name + (t.role === 'admin' ? ' (admin)' : '');
       document.querySelectorAll('.signout').forEach(function (a) { a.hidden = false; });
@@ -217,7 +236,7 @@
         B.deleteSession(c.sid, c.owner).then(function (sid) { $('datafile').textContent = 'Class ' + sid + ' deleted from Firebase.'; loadClasses(); },
           function (e) { $('err').textContent = e.message; });
       };
-      if (t.role === 'admin') watchTeachers();
+      if (t.role === 'admin') { watchTeachers(); lecturesReady.then(watchPublished); }
       drawClass();
     } else {
       $('classbox').hidden = true;

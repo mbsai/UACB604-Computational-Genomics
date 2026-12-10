@@ -273,6 +273,12 @@
       },
       dismiss: function (uid) { return db.ref('requests/' + uid).remove(); },
       removeTeacher: function (uid) { return db.ref('teachers/' + uid).remove(); },
+      // which units the course home page shows to students (admin only; anyone may read)
+      watchPublished: function (cb) {
+        var r = db.ref('published'), h = r.on('value', function (s) { cb(s.val() || {}); });
+        return function () { r.off('value', h); };
+      },
+      setPublished: function (unit, on) { return db.ref('published/' + unit).set(!!on); },
       session: function () { return session; },
       teacherQuery: function () { return 'role=teacher' + extra(); },
       setState: function (s) {

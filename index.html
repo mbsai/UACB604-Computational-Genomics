@@ -14,6 +14,17 @@
   .lect .t span { color: var(--muted); font-size: 15px; }
   .links { display: flex; gap: 8px; }
   .soon { color: var(--muted); font-size: 15px; padding: 4px 0 4px 2px; }
+  .syl { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 15px; }
+  .syl th { text-align: left; font-size: 13px; text-transform: none; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 2px solid var(--line); }
+  .syl td { vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  .syl td.n { width: 3.2em; font-weight: 800; font-size: 17px; }
+  .syl td.u b { display: block; margin-bottom: 3px; }
+  .syl td.u span { color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .syl td.s { width: 7.5em; text-align: right; white-space: nowrap; }
+  .syl tr.open td.n { color: var(--accent, #6b4fd8); }
+  .syl .go { font-weight: 600; font-size: 14px; }
+  .syl .mn { display: none; }
+  @media (max-width: 640px) { .syl td.s { display: block; width: auto; text-align: left; padding-top: 0; } .syl tr { display: block; border-bottom: 1px solid var(--line); } .syl td { border: 0; display: block; } .syl td.n { display: none; } .syl .mn { display: inline; } .syl thead { display: none; } }
 </style>
 </head>
 <body>
@@ -29,22 +40,30 @@
     <span class="muted small">Textbooks open in Google Drive: sign in with the Google account the folder is shared with.</span>
   </p>
 
+  <h2>Syllabus</h2>
+  <table class="syl" id="syllabus"><thead><tr><th>Unit</th><th>Topics</th><th></th></tr></thead><tbody></tbody></table>
+  <p class="muted small" id="opennote">Lecture slides and notebooks appear here unit by unit as the course goes on.</p>
+
+  <section class="unitsec" id="unit-1" hidden>
   <h2 class="unit">Unit 1 · Genomes, omics and where the data lives</h2>
   <div id="u1"></div>
+  </section>
 
+  <section class="unitsec" id="unit-2" hidden>
   <h2 class="unit">Unit 2 · Sequencing technologies, file formats and data retrieval</h2>
   <div id="u2"></div>
+  </section>
 
+  <section class="unitsec" id="unit-3" hidden>
   <h2 class="unit">Unit 3 · Linux and R for genomics</h2>
   <div id="u3"></div>
-
-  <h2 class="unit">Units 4–12</h2>
-  <p class="soon">EMBOSS and HPC · coverage and assembly · annotation · phylogeny · single-cell and multi-omics · metagenomics. Coming during the semester.</p>
+  </section>
 
   <p class="muted small" style="margin-top:2em">Notebooks open in Google Colab (sign in with a Google account). For R notebooks choose <b>Runtime → Change runtime type → R</b>.
   Reference books: Brown, <i>Genomes 5</i>; Pevsner, <i>Bioinformatics and Functional Genomics</i>; Akalin, <i>Computational Genomics with R</i>; Buffalo, <i>Bioinformatics Data Skills</i>.</p>
 </main>
 <script src="assets/js/firebase-config.js"></script>
+<script src="assets/js/syllabus.js"></script>
 <script>
 // show "Join the live class" when the cloud classroom is configured, or when served by the laptop server
 (function () {
@@ -80,6 +99,34 @@ function render(list) { return list.map(function (l) {
 document.getElementById('u1').innerHTML = render(U1);
 document.getElementById('u2').innerHTML = render(U2);
 document.getElementById('u3').innerHTML = render(U3);
+
+// Syllabus table, and the units the course admin has opened to students (teacher page → "Units visible to students").
+// Anywhere other than the public site (laptop classroom server, local preview) every unit is shown.
+(function () {
+  var LECTURES = { 1: U1, 2: U2, 3: U3 };
+  var cfg = window.UACB_FIREBASE || {};
+  function draw(open) {
+    var any = false;
+    document.querySelector('#syllabus tbody').innerHTML = window.UACB_SYLLABUS.map(function (u) {
+      var sec = document.getElementById('unit-' + u.n), isOpen = !!open[u.n] && !!sec && (LECTURES[u.n] || []).length > 0;
+      if (sec) sec.hidden = !isOpen;
+      if (isOpen) any = true;
+      return '<tr' + (isOpen ? ' class="open"' : '') + '><td class="n">' + u.n + '</td><td class="u"><b><span class="mn">' + u.n + ' · </span>' + u.title + '</b><span>' + u.topics + '</span></td>' +
+        '<td class="s">' + (isOpen ? '<a class="go" href="#unit-' + u.n + '">Lectures ↓</a>' : '') + '</td></tr>';
+    }).join('');
+    document.getElementById('opennote').textContent = any ? 'Open units link to their lecture slides and notebooks below.'
+      : 'Lecture slides and notebooks appear here unit by unit as the course goes on.';
+  }
+  draw({});
+  var emu = /[?&]emulator=1\b/.test(location.search);   // tests only
+  var onSite = /\.github\.io$/.test(location.hostname) && cfg.apiKey && cfg.databaseURL;
+  if (!emu && !onSite) { var all = {}; window.UACB_SYLLABUS.forEach(function (u) { all[u.n] = true; }); draw(all); return; }
+  var src = emu ? 'http://127.0.0.1:9000/published.json?ns=demo-uacb604' : cfg.databaseURL.replace(/\/$/, '') + '/published.json';
+  fetch(src, { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : {}; })
+    .then(function (open) { draw(open || {}); })
+    .catch(function () {});
+})();
 </script>
 </body>
 </html>

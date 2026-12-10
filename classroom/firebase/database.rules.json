@@ -34,6 +34,14 @@
       }
     },
 
+    "published": {
+      ".read": true,
+      ".write": "auth != null && auth.uid === 'ADMIN_UID'",
+      "$unit": {
+        ".validate": "newData.isBoolean() && $unit.matches(/^([1-9]|1[0-2])$/)"
+      }
+    },
+
     "current": {
       ".read": "auth != null",
       ".write": "auth != null && (auth.uid === 'ADMIN_UID' || root.child('teachers').child(auth.uid).exists())",

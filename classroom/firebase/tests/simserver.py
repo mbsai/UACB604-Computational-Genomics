@@ -135,6 +135,8 @@ with sync_playwright() as p:
     # the not-you link in the lecture chip exists for students
     S[1].wait_for_selector('#live-chip .live-notme', timeout=10000)
     check('students see a (not you?) link in the lecture', True)
+    H = ctx(); H.goto(SITE + 'index.html'); H.wait_for_selector('#syllabus tbody tr', timeout=15000); time.sleep(1)
+    check('laptop server: home page shows the syllabus and every built unit', H.locator('#syllabus tbody tr').count() == 12 and all(H.is_visible('#unit-%d' % n) for n in (1, 2, 3)))
     check('no JavaScript errors anywhere', not errors, errors[:3])
     b.close()
 print(f'\n{ok} passed, {fail} failed')

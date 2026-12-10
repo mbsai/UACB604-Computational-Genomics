@@ -80,6 +80,16 @@ await t('student cannot write others focus', assertFails(db('a').ref(B_ + '/focu
 await t('student cannot read focus', assertFails(db('a').ref(B_ + '/focus').get()));
 await t('student cannot read the class lists', assertFails(db('a').ref('classes').get()));
 
+// --- which units the home page shows: everyone reads, only the admin changes
+await t('anyone, even signed out, reads the visible units', assertSucceeds(db(null).ref('published').get()));
+await t('the admin reveals unit 1', assertSucceeds(G(ADMIN).ref('published/1').set(true)));
+await t('the admin hides unit 12', assertSucceeds(G(ADMIN).ref('published/12').set(false)));
+await t('only units 1-12 exist', assertFails(G(ADMIN).ref('published/13').set(true)));
+await t('a visible-unit flag must be true or false', assertFails(G(ADMIN).ref('published/2').set('yes')));
+await t('an approved teacher cannot reveal units', assertFails(G(T2).ref('published/2').set(true)));
+await t('a student cannot reveal units', assertFails(db('a').ref('published/2').set(true)));
+await t('signed out, nobody can reveal units', assertFails(db(null).ref('published/2').set(true)));
+
 // --- reading and deleting records
 await t('T2 reads their whole class', assertSucceeds(G(T2).ref(B_).get()));
 await t('the admin reads T2\'s class', assertSucceeds(G(ADMIN).ref(B_).get()));
