@@ -52,7 +52,7 @@
     <section>
       <div class="classbox" id="classbox">
         <div id="classinfo" class="small">…</div>
-        <div class="row" style="margin-top:8px"><button id="newsession">Start a new class</button></div>
+        <div class="row" style="margin-top:8px"><button id="newsession">Start a new class</button><button class="ghost" id="endclass" hidden>End class</button></div>
       </div>
       <p class="muted" style="margin:0">Students: open this address and type your name</p>
       <div class="join-url" id="url">…</div>
@@ -152,6 +152,8 @@
         'Start your own class to present; theirs ends when you do.';
     }
     $('newsession').textContent = mine ? 'Start a new class' : 'Start my class';
+    $('endclass').hidden = !(c && (mine || me.role === 'admin'));
+    $('endclass').textContent = mine || !c ? 'End class' : 'End ' + c.ownerName + '\'s class';
     drawLectures();
     watchRoster();
     loadClasses();
@@ -162,6 +164,12 @@
         !confirm(c.ownerName + '\'s class started at ' + hm(c.started) + ' may still be running. Starting yours ends it for their students. Continue?')) return;
     return B.startSession().then(drawClass).catch(function (e) { $('err').textContent = e.message; });
   }
+  $('endclass').onclick = function () {
+    var c = B.current(); if (!c) return;
+    if (!confirm((c.owner === me.uid ? 'End your class now?' : 'End ' + c.ownerName + '\'s class now?') + ' Students stop following the slides. Answers and attendance stay under Records.')) return;
+    B.endSession().then(function () { $('datafile').textContent = 'Class ended. Its records are under Records.'; drawClass(); },
+      function (e) { $('err').textContent = e.message; });
+  };
   $('newsession').onclick = function () {
     if (mine && !confirm('Start a new class? Students will need to join again; earlier answers stay stored under the old class.')) return;
     startSession();
@@ -207,7 +215,7 @@
     B.classes(me.role === 'admin').then(function (list) {
       $('classsel').innerHTML = list.map(function (c) {
         var o = document.createElement('option'); o.value = c.sid; o.dataset.owner = c.owner;
-        o.textContent = hm(c.started) + (me.role === 'admin' ? ' · ' + c.name : '') + (B.current() && B.current().session === c.sid ? ' (running now)' : '');
+        o.textContent = hm(c.started) + (c.ended ? '–' + hm(c.ended).replace(/^.* /, '') : '') + (me.role === 'admin' ? ' · ' + c.name : '') + (B.current() && B.current().session === c.sid ? ' (running now)' : '');
         return o.outerHTML;
       }).join('') || '<option value="">no classes yet</option>';
     });

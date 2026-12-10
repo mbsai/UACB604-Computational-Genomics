@@ -8,6 +8,6 @@ Run from a folder that has the test tools installed:
 
 Then, in another terminal:
 
-- `node rules.test.mjs ../database.rules.json`: 75 security-rule checks (admin, approved teachers, requesters, students, visible units).
-- Serve the site (e.g. `python3 -m http.server 8611` in the course folder), then `python3 simclass.py http://localhost:8611/`: a simulated class on the cloud backend (emulator): admin + a second teacher who requests access and is approved, and 3 students, plus the home page showing only opened units (44 checks).
+- `node rules.test.mjs ../database.rules.json`: 82 security-rule checks (admin, approved teachers, requesters, students, visible units, ending a class).
+- Serve the site (e.g. `python3 -m http.server 8611` in the course folder), then `python3 simclass.py http://localhost:8611/`: a simulated class on the cloud backend (emulator): admin + a second teacher who requests access and is approved, and 3 students, the home page showing only opened units, and ending a class (50 checks).
 - `python3 classroom/server.py --port 8612 --key testkey`, then `python3 simserver.py http://localhost:8612/`: the same class on the laptop server (26 checks).

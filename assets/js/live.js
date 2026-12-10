@@ -37,26 +37,37 @@
       me = who;
       queued.splice(0).forEach(function (a) { send(a); });
       setChip('👤 ' + esc(me.name) + ' · connecting…');
-      var lastSession = null;
-      B.onState(function (s) {
-        // another teacher started a new class: re-join it under the same name, no retyping
-        if (s && s.session && lastSession && s.session !== lastSession) {
-          lastSession = s.session;
-          B.join(me.name).then(function (who) { me = who; sent = {}; trackFocusRestart(); }).catch(function () { go(B.joinUrl()); });
-        }
-        if (s && s.session) lastSession = s.session;
-        if (!s || !s.deck) return;
-        if (s.deck !== B.DECK) { go(B.studentDeckUrl(s.deck)); return; }
-        var cur = Reveal.getIndices();
-        if (cur.h !== s.h || (cur.v || 0) !== s.v || (cur.f == null ? -1 : cur.f) !== s.f) Reveal.slide(s.h, s.v, s.f);
-      }, function (down) {
+      var lastSession = null, down = false;
+      function liveChip() {
+        if (ended) { setChip('👤 ' + esc(me.name) + ' · class ended. You can keep reading these slides'); return; }
         setChip('👤 ' + esc(me.name) + ' <a href="#" class="live-notme">(not you?)</a> · ' + (down ? 'reconnecting…' : '<span class="live-dot"></span> live'));
         var a = chip.querySelector('.live-notme');
         if (a) a.onclick = function (e) {
           e.preventDefault();
           if (confirm('Leave the class as ' + me.name + ' and join under another name?')) B.changeName().then(function () { go(B.joinUrl()); });
         };
-      });
+      }
+      B.onState(function (s) {
+        // the teacher ended the class: stop following and stop counting time away
+        if (!s) {   // (the cloud backend sends null when no class is running; the laptop server never does)
+          if (lastSession && !ended) { ended = true; Reveal.configure({ controls: true, keyboard: true, touch: true, overview: true }); liveChip(); }
+          return;
+        }
+        // a new class started (after an end, or another teacher's): re-join under the same name, no retyping
+        if (lastSession && (s.session !== lastSession || ended)) {
+          lastSession = s.session;
+          B.join(me.name).then(function (who) {
+            me = who; sent = {};
+            if (ended) { ended = false; Reveal.configure({ controls: false, keyboard: false, touch: false, overview: false }); }
+            liveChip(); trackFocusRestart();
+          }).catch(function () { go(B.joinUrl()); });
+        }
+        if (s && s.session) lastSession = s.session;
+        if (!s || !s.deck) return;
+        if (s.deck !== B.DECK) { go(B.studentDeckUrl(s.deck)); return; }
+        var cur = Reveal.getIndices();
+        if (cur.h !== s.h || (cur.v || 0) !== s.v || (cur.f == null ? -1 : cur.f) !== s.f) Reveal.slide(s.h, s.v, s.f);
+      }, function (isDown) { down = isDown; liveChip(); });
       trackFocus();
     }).catch(function (e) { setChip('⚠ ' + esc(e.message || 'cannot reach the class')); });
   }
@@ -68,10 +79,11 @@
   function go(href) { unloading = true; location.href = href; }
   window.addEventListener('beforeunload', function () { unloading = true; });
   window.addEventListener('pagehide', function () { unloading = true; });
+  var ended = false;   // the teacher ended the class (student side)
   function trackFocusRestart() { if (B && me) B.focus(me, { away: 0, awayMs: 0, now: false }); }
   function trackFocus() {
     var GRACE = 3000, since = null, timer = null;
-    function leave() { if (since || unloading) return; since = Date.now(); B.focus(me, { away: 1, awayMs: 0, now: true }); }
+    function leave() { if (since || unloading || ended) return; since = Date.now(); B.focus(me, { away: 1, awayMs: 0, now: true }); }
     function back() {
       clearTimeout(timer); timer = null;
       if (!since) return;

@@ -242,7 +242,7 @@
       startSession: function () {   // the signed-in teacher becomes the owner of a new class session
         var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
         var u = auth.currentUser;
-        var sid = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '_' + u.uid.slice(0, 6);
+        var sid = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '_' + u.uid.slice(0, 6);
         var nm = (u.displayName || u.email || 'Teacher').slice(0, 80);
         return init().then(function () { return db.ref('sessions/' + sid + '/owner').set(u.uid); })
           .then(function () { return db.ref('classes/' + u.uid + '/' + sid).set({ started: sv, name: nm }); })
@@ -250,12 +250,21 @@
           .then(function () { session = sid; return currentSession(); }).then(function () { return sid; });
       },
       current: function () { return currentInfo; },
+      // end the running class: students stop following; its records stay. Only its owner or the admin may.
+      endSession: function () {
+        return init().then(currentSession).then(function () {
+          var c = currentInfo; if (!c) return null;
+          return db.ref('current').remove()
+            .then(function () { return db.ref('classes/' + c.owner + '/' + c.session + '/ended').set(sv).catch(function () {}); })
+            .then(function () { currentInfo = null; session = null; return c.session; });
+        });
+      },
       // my classes (admin: everyone's), newest first: [{sid, started, name, owner}]
       classes: function (all) {
         var u = auth.currentUser, ref = db.ref(all ? 'classes' : 'classes/' + u.uid);
         return ref.get().then(function (s) {
           var v = s.val() || {}, out = [];
-          var add = function (owner, m) { Object.keys(m || {}).forEach(function (sid) { out.push({ sid: sid, started: m[sid].started, name: m[sid].name, owner: owner }); }); };
+          var add = function (owner, m) { Object.keys(m || {}).forEach(function (sid) { out.push({ sid: sid, started: m[sid].started, ended: m[sid].ended || null, name: m[sid].name, owner: owner }); }); };
           if (all) Object.keys(v).forEach(function (o) { add(o, v[o]); }); else add(u.uid, v);
           return out.sort(function (a, b) { return b.started - a.started; });
         });

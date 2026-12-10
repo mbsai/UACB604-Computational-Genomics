@@ -49,6 +49,8 @@ await t('T2 cannot read the admin\'s class list', assertFails(G(T2).ref('classes
 await t('the admin reads everyone\'s class lists', assertSucceeds(G(ADMIN).ref('classes').get()));
 await t('T2 makes class B current', assertSucceeds(G(T2).ref('current').set({ session: sidB, started: ts, owner: T2, ownerName: 'Meera' })));
 await t('T2 moves the slides in B', assertSucceeds(G(T2).ref(B_ + '/state').set({ deck: 'unit03|3,1', h: 1, v: 0, f: -1 })));
+await t('a student cannot end the class', assertFails(db('a').ref('current').remove()));
+await t('an unapproved teacher cannot end the class', assertFails(G(X).ref('current').remove()));
 
 // --- students (anonymous): only the current class
 await t('signed-out user cannot read current', assertFails(db(null).ref('current').get()));
@@ -89,6 +91,13 @@ await t('a visible-unit flag must be true or false', assertFails(G(ADMIN).ref('p
 await t('an approved teacher cannot reveal units', assertFails(G(T2).ref('published/2').set(true)));
 await t('a student cannot reveal units', assertFails(db('a').ref('published/2').set(true)));
 await t('signed out, nobody can reveal units', assertFails(db(null).ref('published/2').set(true)));
+
+// --- ending a class: only its owner or the admin
+await t('T2 stamps the end time on her class record', assertSucceeds(G(T2).ref('classes/' + T2 + '/' + sidB + '/ended').set(ts)));
+await t('T2 ends her own class', assertSucceeds(G(T2).ref('current').remove()));
+await t('admin starts class A again', assertSucceeds(G(ADMIN).ref('current').set({ session: sidA, started: ts, owner: ADMIN, ownerName: 'Sai' })));
+await t('T2 cannot end the admin\'s class', assertFails(G(T2).ref('current').remove()));
+await t('the admin ends any class', assertSucceeds(G(ADMIN).ref('current').remove()));
 
 // --- reading and deleting records
 await t('T2 reads their whole class', assertSucceeds(G(T2).ref(B_).get()));

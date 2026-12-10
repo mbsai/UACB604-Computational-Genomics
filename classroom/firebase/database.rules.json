@@ -44,7 +44,7 @@
 
     "current": {
       ".read": "auth != null",
-      ".write": "auth != null && (auth.uid === 'ADMIN_UID' || root.child('teachers').child(auth.uid).exists())",
+      ".write": "auth != null && (auth.uid === 'ADMIN_UID' || (root.child('teachers').child(auth.uid).exists() && (newData.exists() || data.child('owner').val() === auth.uid)))",
       ".validate": "newData.hasChildren(['session', 'started', 'owner', 'ownerName']) && newData.child('session').isString() && newData.child('session').val().length <= 60 && newData.child('owner').val() === auth.uid && root.child('sessions').child(newData.child('session').val()).child('owner').val() === auth.uid"
     },
 
