@@ -167,6 +167,7 @@
         setChip('<span class="live-dot"></span> live · 👥 ' + c.joined + ' joined · ✍ ' + c.answered + ' answered this slide' +
           (c.away ? ' · <b class="live-away">👀 ' + c.away + ' away now</b>' : ''));
       }, function () { setChip('⚠ connection lost, retrying…'); });
+      awayBubbles();
     }).catch(function (e) { setChip('⚠ ' + esc(e.message)); });
 
     // Any key closes the results overlay instead of moving the slides
@@ -174,6 +175,36 @@
       if (!overlay) return;
       e.preventDefault(); e.stopImmediatePropagation(); closeOverlay();
     }, true);
+  }
+
+  /* Teacher screen: when a student has been away from the slides for a while,
+   * a bubble with their name rises from the bottom and fades (once per time away).
+   * The student's page reports leaving after 0-3 s; the bubble waits AWAY_BUBBLE_MS more.
+   * Switched off from the teacher page (stored in this browser). */
+  var AWAY_BUBBLE_MS = 5000;
+  function bubblesOn() { try { return localStorage.getItem('uacb.awayBubbles') !== 'off'; } catch (e) { return true; } }
+  function awayBubbles() {
+    if (!B.roster) return;
+    var since = {}, shown = {};
+    B.roster(function (people) {
+      var away = {};
+      (people || []).forEach(function (p) { if (p.now) away[p.name] = true; });
+      Object.keys(away).forEach(function (n) { if (!since[n]) since[n] = Date.now(); });
+      Object.keys(since).forEach(function (n) { if (!away[n]) { delete since[n]; delete shown[n]; } });
+    });
+    setInterval(function () {
+      if (!bubblesOn()) return;
+      var t = Date.now();
+      Object.keys(since).forEach(function (n) {
+        if (!shown[n] && t - since[n] >= AWAY_BUBBLE_MS) { shown[n] = true; bubble(n); }
+      });
+    }, 500);
+  }
+  function bubble(name) {
+    var b = el('div', 'live-bubble', '👀 ' + esc(name));
+    b.style.left = (12 + Math.random() * 70) + '%';
+    document.body.appendChild(b);
+    setTimeout(function () { b.remove(); }, 6500);
   }
 
   // ------------------------------------------------------------ public API

@@ -118,6 +118,20 @@ pre.file .k { color: #ffd479; } pre.file .c { color: #8fd18f; } pre.file .m { co
 /* Live classroom */
 .live-notme { color: var(--muted); font-weight: 500; margin-left: 2px; }
 .live-away { color: #b2541a; }
+/* teacher screen: name bubble for a student away from the slides */
+.live-bubble { position: fixed; bottom: 48px; z-index: 40; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  padding: 10px 20px; border-radius: 999px; background: rgba(255, 246, 236, .96); border: 1px solid #f0c8a2; color: #8a3f12;
+  font: 600 20px 'Inter', sans-serif; box-shadow: 0 8px 24px rgba(40, 30, 20, .14); animation: live-rise 6s ease-out forwards; }
+@keyframes live-rise {
+  0%   { opacity: 0; transform: translate(-50%, 24px) scale(.92); }
+  12%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  65%  { opacity: .95; }
+  100% { opacity: 0; transform: translate(-50%, -42vh) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-bubble { animation: live-fade 5s ease forwards; }
+  @keyframes live-fade { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+}
 #live-chip { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 30; font: 600 13px 'Inter', sans-serif; color: var(--ink);
   background: #fff; border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 2px; animation: pulse 1.6s infinite; }

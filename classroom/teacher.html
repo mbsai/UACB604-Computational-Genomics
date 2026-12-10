@@ -71,6 +71,7 @@
         <li>Press <b>L</b> for the lecture leaderboard.</li>
         <li>👀 counts students who switched to another tab or window for more than 3 seconds.</li>
       </ul>
+      <p class="small"><label><input type="checkbox" id="bubbles" checked> Show a rising name bubble on the slides when a student has been away for about 5–8 seconds</label></p>
       <h2>Resources</h2>
       <p class="small"><a href="https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link" target="_blank" rel="noopener">📚 Reference textbooks (Google Drive)</a></p>
       <p class="muted small"><a href="#" class="signout" hidden>Sign out</a></p>
@@ -81,6 +82,11 @@
 <script src="../assets/js/firebase-config.js"></script>
 <script src="../assets/js/live-backend.js"></script>
 <script>
+(function () {   // away-bubble switch, read by the lecture slides in this browser
+  var b = document.getElementById('bubbles');
+  try { b.checked = localStorage.getItem('uacb.awayBubbles') !== 'off'; } catch (e) {}
+  b.addEventListener('change', function () { try { localStorage.setItem('uacb.awayBubbles', b.checked ? 'on' : 'off'); } catch (e) {} });
+})();
 (function () {
   var B = window.LiveBackend;
   var $ = function (id) { return document.getElementById(id); };

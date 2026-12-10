@@ -68,6 +68,7 @@ with sync_playwright() as p:
     time.sleep(2)
     chip = T.inner_text('#live-chip')
     check('teacher chip counts 3 answered on this slide', '3 answered' in chip, chip)
+    T.evaluate("window._bub=[]; new MutationObserver(function(m){m.forEach(function(r){r.addedNodes.forEach(function(n){if(n.classList&&n.classList.contains('live-bubble'))_bub.push(n.textContent)})})}).observe(document.body,{childList:true})")
     # Bhanu switches away
     S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
     time.sleep(2)
@@ -76,10 +77,13 @@ with sync_playwright() as p:
     S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
     time.sleep(2)
     check('away count clears when the student comes back', 'away now' not in T.inner_text('#live-chip'), T.inner_text('#live-chip'))
+    check('no name bubble for a short absence (about 2 s)', T.evaluate('_bub') == [], T.evaluate('_bub'))
     # Bhanu reloads (must not reset the count), then leaves once more
     S[1].reload(); S[1].wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000); time.sleep(2)
     S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>true,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
-    time.sleep(1.5)
+    time.sleep(11)
+    bub = T.evaluate('_bub')
+    check('one rising name bubble for a longer absence (11 s)', bub == ['👀 Bhanu Prakash'], bub)
     S[1].evaluate("Object.defineProperty(document,'hidden',{get:()=>false,configurable:true}); document.dispatchEvent(new Event('visibilitychange'))")
     time.sleep(2)
     # move on: results overlay
