@@ -3,6 +3,11 @@
   'use strict';
 
   // ---------- Deck setup ----------
+  // bundled libraries (assets/vendor/), so the slides also work on a hotspot without internet
+  function vendorDir() {
+    var me = document.querySelector('script[src*="course.js"]');
+    return me ? me.src.replace(/js\/course\.js.*$/, 'vendor/') : '../assets/vendor/';
+  }
   function initDeck(opts) {
     opts = opts || {};
     frameSlides();
@@ -16,7 +21,7 @@
       transition: 'fade',
       plugins: [RevealMath.KaTeX, RevealNotes],
       // $ is common in shell and R code ($1, $3, df$col): never typeset code as maths
-      katex: { ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+      katex: { local: vendorDir() + 'katex', ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
                ignoredClasses: ['rcon', 'mono', 'msh-wrap', 'stage-out', 'grepbox', 'nomath'] },
       // Keep keyboard shortcuts from firing while students type in widgets
       keyboardCondition: function (e) { var t = e.target; return !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)); },

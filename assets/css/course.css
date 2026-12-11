@@ -1,5 +1,5 @@
 /* UACB-604 shared slide theme (on top of reveal.js white theme) */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap');
+@import url('../vendor/fonts/fonts.css');
 
 :root {
   --ink: #1d2433;

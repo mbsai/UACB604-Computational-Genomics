@@ -94,6 +94,12 @@ def list_lectures():
 
 
 # ---------------------------------------------------------------- HTTP handler
+class ClassServer(ThreadingHTTPServer):
+    # Python's default queue holds only 5 waiting connections; when a whole class opens a lecture
+    # at once (about 25 files each), the rest were refused and pages broke at random.
+    request_queue_size = 128
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=REPO, **kw)
@@ -102,7 +108,12 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
+        # bundled libraries and fonts never change: let each device keep them for a day,
+        # so 40 phones don't re-download them on every lecture. Everything else: always fresh.
+        if self.path.startswith("/assets/vendor/"):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
     # -- helpers
@@ -313,7 +324,7 @@ def main():
     ip = lan_ip()
     CONFIG["url"] = f"http://{ip}:{args.port}"
 
-    srv = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    srv = ClassServer(("0.0.0.0", args.port), Handler)
     srv.daemon_threads = True
     line = "=" * 64
     print(line)
