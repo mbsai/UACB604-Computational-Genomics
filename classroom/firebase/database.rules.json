@@ -34,11 +34,29 @@
       }
     },
 
-    "published": {
+    "visible": {
       ".read": true,
-      ".write": "auth != null && auth.uid === 'ADMIN_UID'",
-      "$unit": {
-        ".validate": "newData.isBoolean() && $unit.matches(/^([1-9]|1[0-2])$/)"
+      "$key": {
+        ".write": "auth != null && (auth.uid === 'ADMIN_UID' || ($key.beginsWith('d-') && root.child('teachers').child(auth.uid).exists() && root.child('decks').child($key.replace('d-', '')).child('owner').val() === auth.uid))",
+        ".validate": "newData.isBoolean() && ($key.matches(/^[0-9]{1,2},[0-9]{1,2}$/) || $key.matches(/^d-[a-z0-9]{6,24}$/))"
+      }
+    },
+
+    "decks": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (auth.uid === 'ADMIN_UID' || (root.child('teachers').child(auth.uid).exists() && (data.exists() ? data.child('owner').val() === auth.uid : newData.child('owner').val() === auth.uid)))",
+        ".validate": "$id.matches(/^[a-z0-9]{6,24}$/) && newData.hasChildren(['title', 'unit', 'num', 'owner', 'ownerName', 'n', 'created']) && newData.child('title').isString() && newData.child('title').val().length >= 2 && newData.child('title').val().length <= 120 && newData.child('unit').isNumber() && newData.child('unit').val() >= 1 && newData.child('unit').val() <= 12 && newData.child('num').isString() && newData.child('num').val().length <= 8 && newData.child('ownerName').isString() && newData.child('ownerName').val().length <= 80 && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 200 && (!data.exists() || newData.child('owner').val() === data.child('owner').val())"
+      }
+    },
+
+    "deckSlides": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (auth.uid === 'ADMIN_UID' || (root.child('teachers').child(auth.uid).exists() && root.child('decks').child($id).child('owner').val() === auth.uid))",
+        "$i": {
+          ".validate": "$i.matches(/^[0-9]{1,3}$/) && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 1500000"
+        }
       }
     },
 

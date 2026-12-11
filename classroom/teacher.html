@@ -28,6 +28,16 @@
   select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); }
   .seqstrip { margin: 8px 0 24px; }
   ul.small { padding-left: 20px; margin: 0; } ul.small li { margin: 4px 0; }
+  .upl { display: grid; gap: 12px; }
+  .upl input:not([type=file]) { font-size: 15px; padding: 8px 12px; }
+  .upl input[type=file] { font-size: 14px; border: 1px dashed var(--line2); border-radius: 10px; padding: 12px; background: var(--raised); }
+  .upl .row label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
+  .upl #dnum { width: 96px; }
+  .upl button { margin: 0; }
+  .vunit { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+  .vunit b { font: 500 13px var(--mono); }
+  .tlist .who { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+  .tag { font: 11px var(--mono); color: var(--muted); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 5px; margin-left: 8px; }
 </style>
 </head>
 <body>
@@ -75,9 +85,19 @@
         <h2>Teachers <span class="muted small">(you are the course admin)</span></h2>
         <div id="requests"></div>
         <div class="tlist" id="teachers"></div>
-        <h2>Units visible to students</h2>
-        <p class="small muted" style="margin:0 0 4px">The course home page always shows the syllabus. Tick a unit to show its lecture slides and notebooks there; it changes at once.</p>
-        <div class="tlist" id="published"></div>
+      </div>
+      <div id="slidesbox" hidden>
+        <h2>Lectures visible to students</h2>
+        <p class="small muted" style="margin:0 0 4px" id="vishelp">The course home page always shows the syllabus. Tick a lecture to show its slides there; it changes at once.</p>
+        <div id="visible"></div>
+        <h2>Upload slides (PDF)</h2>
+        <p class="small muted" style="margin:0 0 12px">Using PowerPoint? Save it as PDF first (File → Save as → PDF). Each page becomes a slide that students follow live, with attendance and time away. Quizzes and games are not possible in uploaded slides.</p>
+        <div class="upl">
+          <input type="file" id="pdf" accept="application/pdf,.pdf">
+          <input id="dtitle" placeholder="Lecture title, e.g. Assembly with Flye" maxlength="120">
+          <div class="row"><label class="small">Unit <select id="dunit"></select></label><label class="small">Lecture number <input id="dnum" placeholder="6.2" maxlength="8"></label></div>
+          <div class="row"><button id="upload">Upload slides</button><span class="small muted" id="uplmsg"></span></div>
+        </div>
       </div>
       <h2>In the lecture</h2>
       <ul class="small muted">
@@ -119,13 +139,26 @@
   function lectures() {
     return fetch(B.url('index.html')).then(function (r) { return r.text(); }).then(function (html) {
       var out = [], re = /\['(\d+\.\d+)',\s*'((?:[^'\\]|\\.)*)',\s*'(?:[^'\\]|\\.)*',\s*'(unit\d+\/[^']+\.html)'/g, m;
-      while ((m = re.exec(html))) out.push({ n: m[1], title: m[2].replace(/\\'/g, "'"), path: m[3] });
+      while ((m = re.exec(html))) out.push({ n: m[1], title: m[2].replace(/\\'/g, "'"), path: m[3], unit: parseInt(m[1], 10) });
       return out;
     });
   }
+  // course lectures (from the home page) plus slides teachers uploaded as PDF, in unit order
+  var htmlLectures = [], decks = {}, visible = {};
+  function rebuildLectures() {
+    var up = Object.keys(decks).map(function (id) {
+      var d = decks[id];
+      return { n: d.num || '', title: d.title, path: 'slides/' + id, deck: id, unit: d.unit, owner: d.owner, ownerName: d.ownerName, slides: d.n };
+    });
+    lectureList = htmlLectures.concat(up).sort(function (a, b) {
+      return (a.unit - b.unit) || String(a.n || '~').localeCompare(String(b.n || '~'), undefined, { numeric: true }) || a.title.localeCompare(b.title);
+    });
+    drawLectures(); drawVisible();
+  }
+  function vkey(l) { return l.deck ? 'd-' + l.deck : l.n.replace('.', ','); }
   function drawLectures() {
     $('lectures').innerHTML = lectureList.map(function (l) {
-      return '<div class="lect"><span><span class="n">' + l.n + '</span>' + esc(l.title) + '</span><a class="btn ghost' + (mine || B.kind !== 'cloud' ? '' : ' off') + '" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></div>';
+      return '<div class="lect"><span><span class="n">' + (l.n || '·') + '</span>' + esc(l.title) + (l.deck ? '<span class="tag">PDF</span>' : '') + '</span><a class="btn ghost' + (mine || B.kind !== 'cloud' ? '' : ' off') + '" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></div>';
     }).join('') || '<p class="muted">No lectures found.</p>';
     $('lectures').querySelectorAll('a.off').forEach(function (a) {
       a.onclick = function (e) { e.preventDefault(); alert('Start your class first (button at the top), then present.'); };
@@ -195,19 +228,88 @@
     });
   }
 
-  // ---------- admin: which units the course home page shows to students
-  function watchPublished() {
-    var built = (lectureList || []).reduce(function (m, l) { m[l.n.split('.')[0]] = (m[l.n.split('.')[0]] || 0) + 1; return m; }, {});
-    B.watchPublished(function (open) {
-      $('published').innerHTML = (window.UACB_SYLLABUS || []).map(function (u) {
-        var n = built[u.n] || 0;
-        return '<div><label><input type="checkbox" data-unit="' + u.n + '"' + (open[u.n] ? ' checked' : '') + (n ? '' : ' disabled') + '> ' +
-          '<b>' + u.n + '</b> · ' + esc(u.title) + '</label><span class="muted">' + (n ? n + ' lectures' : 'not built yet') + '</span></div>';
-      }).join('');
-      $('published').querySelectorAll('[data-unit]').forEach(function (c) {
-        c.onchange = function () { B.setPublished(c.dataset.unit, c.checked).catch(function (e) { $('err').textContent = e.message; c.checked = !c.checked; }); };
-      });
+  // ---------- which lectures students see on the home page (admin: all; teachers: their uploaded slides)
+  function drawVisible() {
+    if (!me || B.kind !== 'cloud') return;
+    var admin = me.role === 'admin', S = window.UACB_SYLLABUS || [];
+    var mineOnly = lectureList.filter(function (l) { return admin || (l.deck && l.owner === me.uid); });
+    $('vishelp').textContent = admin ? 'The course home page always shows the syllabus. Tick a lecture to show its slides there; it changes at once.'
+      : 'Tick your uploaded slides to show them on the course home page; it changes at once. The course admin decides about the other lectures.';
+    $('visible').innerHTML = S.map(function (u) {
+      var ls = mineOnly.filter(function (l) { return l.unit === u.n; });
+      if (!ls.length) return '';
+      return '<p class="vunit"><b>Unit ' + u.n + '</b> · ' + esc(u.title) + '</p><div class="tlist">' + ls.map(function (l) {
+        var k = vkey(l), canDel = l.deck && (admin || l.owner === me.uid);
+        return '<div><label><input type="checkbox" data-key="' + k + '"' + (visible[k] ? ' checked' : '') + '> <b>' + esc(l.n || '·') + '</b> ' + esc(l.title) + '</label>' +
+          (l.deck ? '<span class="row"><span class="who">' + esc(l.ownerName || '') + ' · ' + l.slides + ' slides</span>' + (canDel ? '<button class="ghost" data-del="' + l.deck + '">Delete</button>' : '') + '</span>' : '') + '</div>';
+      }).join('') + '</div>';
+    }).join('') || '<p class="small muted">No uploaded slides yet.</p>';
+    $('visible').querySelectorAll('[data-key]').forEach(function (c) {
+      c.onchange = function () { B.setVisible(c.dataset.key, c.checked).catch(function (e) { $('err').textContent = e.message; c.checked = !c.checked; }); };
     });
+    $('visible').querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = function () {
+        var d = decks[b.dataset.del];
+        if (!confirm('Delete the uploaded slides "' + d.title + '"? Students can no longer open them. This cannot be undone.')) return;
+        B.deleteDeck(b.dataset.del).catch(function (e) { $('err').textContent = e.message; });
+      };
+    });
+  }
+
+  // ---------- upload a PDF: every page becomes a slide image (rendered in this browser, stored in Firebase)
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise(function (res, rej) {
+      var x = document.createElement('script'); x.src = PDFJS + 'pdf.min.js';
+      x.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+      x.onerror = function () { rej(new Error('Could not load the PDF reader. Check the internet connection.')); };
+      document.head.appendChild(x);
+    });
+  }
+  function renderPdf(file, progress) {
+    return Promise.all([loadPdfJs(), file.arrayBuffer()]).then(function (r) {
+      return r[0].getDocument({ data: r[1] }).promise;
+    }).then(function (pdf) {
+      if (pdf.numPages > 200) throw new Error('This PDF has ' + pdf.numPages + ' pages; the limit is 200.');
+      var out = [], i = 0;
+      function next() {
+        if (i >= pdf.numPages) return out;
+        i++; progress(i, pdf.numPages);
+        return pdf.getPage(i).then(function (page) {
+          var v1 = page.getViewport({ scale: 1 }), scale = Math.min(1600 / v1.width, 1000 / v1.height);
+          var v = page.getViewport({ scale: scale }), c = document.createElement('canvas');
+          c.width = Math.round(v.width); c.height = Math.round(v.height);
+          var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          return page.render({ canvasContext: ctx, viewport: v }).promise.then(function () {
+            var img = c.toDataURL('image/jpeg', 0.82);
+            if (img.length > 1400000) img = c.toDataURL('image/jpeg', 0.6);
+            out.push(img);
+          });
+        }).then(next);
+      }
+      return next();
+    });
+  }
+  function setupUpload() {
+    $('dunit').innerHTML = (window.UACB_SYLLABUS || []).map(function (u) { return '<option value="' + u.n + '">' + u.n + ' · ' + esc(u.title) + '</option>'; }).join('');
+    $('upload').onclick = function () {
+      var f = $('pdf').files[0], title = $('dtitle').value.trim();
+      $('err').textContent = '';
+      if (!f || !/\.pdf$/i.test(f.name)) { $('uplmsg').textContent = 'Choose a PDF file first'; return; }
+      if (title.length < 2) { $('uplmsg').textContent = 'Type a lecture title'; return; }
+      $('upload').disabled = true;
+      renderPdf(f, function (i, n) { $('uplmsg').textContent = 'Converting page ' + i + ' of ' + n + '…'; })
+        .then(function (imgs) {
+          return B.uploadDeck({ title: title, unit: $('dunit').value, num: $('dnum').value.trim() }, imgs,
+            function (i, n) { $('uplmsg').textContent = 'Uploading slide ' + i + ' of ' + n + '…'; });
+        })
+        .then(function () {
+          $('uplmsg').textContent = 'Uploaded. It is in your Lectures list; tick it under "Lectures visible to students" when students should see it';
+          $('pdf').value = ''; $('dtitle').value = ''; $('dnum').value = '';
+        }, function (e) { $('uplmsg').textContent = ''; $('err').textContent = 'Upload failed: ' + (e.message || e); })
+        .then(function () { $('upload').disabled = false; });
+    };
   }
 
   function loadClasses() {
@@ -242,7 +344,7 @@
     $('signin').hidden = true; $('pending').hidden = true; $('main').hidden = false;
     var addr = t.joinUrl.replace(/^https?:\/\//, ''), cut = addr.indexOf('/');
     $('url').innerHTML = cut > 0 ? '<span class="host">' + esc(addr.slice(0, cut)) + '</span>' + esc(addr.slice(cut)).replace(/\//g, '/<wbr>') : esc(addr);
-    var lecturesReady = lectures().then(function (ls) { lectureList = ls; drawLectures(); });
+    var lecturesReady = lectures().then(function (ls) { htmlLectures = ls; rebuildLectures(); });
     if (B.kind === 'cloud') {
       $('who').textContent = '· ' + t.name + (t.role === 'admin' ? ' (admin)' : '');
       document.querySelectorAll('.signout').forEach(function (a) { a.hidden = false; });
@@ -258,7 +360,12 @@
         B.deleteSession(c.sid, c.owner).then(function (sid) { $('datafile').textContent = 'Class ' + sid + ' deleted from Firebase.'; loadClasses(); },
           function (e) { $('err').textContent = e.message; });
       };
-      if (t.role === 'admin') { watchTeachers(); lecturesReady.then(watchPublished); }
+      if (t.role === 'admin') watchTeachers();
+      $('slidesbox').hidden = false; setupUpload();
+      lecturesReady.then(function () {
+        B.watchDecks(function (d) { decks = d; rebuildLectures(); });
+        B.watchVisible(function (v) { visible = v; drawVisible(); });
+      });
       drawClass();
     } else {
       $('classbox').hidden = true;

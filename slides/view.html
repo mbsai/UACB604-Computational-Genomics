@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slides · UACB-604</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<link rel="stylesheet" href="../assets/css/course.css">
+<style>
+  /* slides uploaded as PDF: one image per slide, letterboxed into the 1280x760 frame */
+  .reveal .slides section.img-slide { padding: 0; height: 760px; display: flex !important; align-items: center; justify-content: center; }
+  .reveal .slides section.img-slide img { width: 1280px; height: 760px; max-width: none; max-height: none; object-fit: contain; margin: 0; border: 0; box-shadow: none; }
+  .reveal .slides section.img-slide .wait { font: 15px 'Inter', sans-serif; color: #6b7487; }
+  .deck-msg { position: fixed; inset: 0; display: grid; place-items: center; font: 16px 'Inter', sans-serif; color: #4b5565; text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<div class="deck-msg" id="msg">Loading slides…</div>
+<div class="reveal"><div class="slides" id="slides"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/math/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="../assets/js/firebase-config.js"></script>
+<script src="../assets/js/live.js"></script>
+<script src="../assets/js/course.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var id = params.get('deck') || '';
+  var msg = document.getElementById('msg');
+  if (!/^[a-z0-9]{6,24}$/.test(id)) { msg.textContent = 'No such slides.'; return; }
+  // read straight from the database (anyone may read uploaded slides); the emulator only in tests
+  var emu = params.get('emulator') === '1' || (function () { try { return sessionStorage.getItem('uacb604-backend-emu') === '1'; } catch (e) { return false; } })();
+  var cfg = window.UACB_FIREBASE || {};
+  function get(path) {
+    var u = emu ? 'http://127.0.0.1:9000/' + path + '.json?ns=demo-uacb604' : String(cfg.databaseURL || '').replace(/\/$/, '') + '/' + path + '.json';
+    return fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  get('decks/' + id).then(function (d) {
+    if (!d || !d.n) { msg.textContent = 'These slides are not available. They may have been deleted.'; return; }
+    document.title = (d.num ? d.num + ' ' : '') + d.title + ' · UACB-604';
+    var box = document.getElementById('slides'), loaded = {};
+    for (var i = 0; i < d.n; i++) {
+      var s = document.createElement('section');
+      s.className = 'img-slide'; s.dataset.framed = '1'; s.dataset.i = i;
+      s.innerHTML = '<span class="wait">Loading slide ' + (i + 1) + '…</span>';
+      box.appendChild(s);
+    }
+    function load(i) {
+      if (i < 0 || i >= d.n || loaded[i]) return Promise.resolve();
+      loaded[i] = true;
+      return get('deckSlides/' + id + '/' + i).then(function (src) {
+        var s = box.children[i]; if (!s || !src) return;
+        s.innerHTML = '<img alt="' + (d.title + ', slide ' + (i + 1)).replace(/"/g, '&quot;') + '">';
+        s.firstChild.src = src;
+      }, function () { loaded[i] = false; });
+    }
+    msg.remove();
+    CG.initDeck({ transition: 'none' });
+    function around() { var h = Reveal.getIndices().h; [h, h + 1, h + 2, h - 1].forEach(load); }
+    Reveal.on('ready', function () {
+      around();
+      // then fetch the rest in order, one at a time, so jumping ahead is quick
+      var k = 0; (function next() { if (k >= d.n) return; load(k++).then(function () { setTimeout(next, 50); }); })();
+    });
+    Reveal.on('slidechanged', around);
+  }).catch(function () { msg.textContent = 'Could not load the slides. Check your internet connection and reload.'; });
+})();
+</script>
+</body>
+</html>

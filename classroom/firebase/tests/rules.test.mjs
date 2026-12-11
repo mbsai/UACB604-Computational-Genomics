@@ -82,15 +82,34 @@ await t('student cannot write others focus', assertFails(db('a').ref(B_ + '/focu
 await t('student cannot read focus', assertFails(db('a').ref(B_ + '/focus').get()));
 await t('student cannot read the class lists', assertFails(db('a').ref('classes').get()));
 
-// --- which units the home page shows: everyone reads, only the admin changes
-await t('anyone, even signed out, reads the visible units', assertSucceeds(db(null).ref('published').get()));
-await t('the admin reveals unit 1', assertSucceeds(G(ADMIN).ref('published/1').set(true)));
-await t('the admin hides unit 12', assertSucceeds(G(ADMIN).ref('published/12').set(false)));
-await t('only units 1-12 exist', assertFails(G(ADMIN).ref('published/13').set(true)));
-await t('a visible-unit flag must be true or false', assertFails(G(ADMIN).ref('published/2').set('yes')));
-await t('an approved teacher cannot reveal units', assertFails(G(T2).ref('published/2').set(true)));
-await t('a student cannot reveal units', assertFails(db('a').ref('published/2').set(true)));
-await t('signed out, nobody can reveal units', assertFails(db(null).ref('published/2').set(true)));
+// --- lectures shown on the home page, and slides uploaded as PDF by teachers
+const deck = { title: 'Assembly with Flye', unit: 6, num: '6.2', owner: T2, ownerName: 'Meera', n: 2, created: ts };
+const img = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+await t('anyone, even signed out, reads which lectures are visible', assertSucceeds(db(null).ref('visible').get()));
+await t('the admin shows lecture 1.1', assertSucceeds(G(ADMIN).ref('visible/1,1').set(true)));
+await t('the admin hides lecture 1.2', assertSucceeds(G(ADMIN).ref('visible/1,2').set(false)));
+await t('visibility is true or false', assertFails(G(ADMIN).ref('visible/1,3').set('yes')));
+await t('visibility keys are lecture numbers or uploaded decks', assertFails(G(ADMIN).ref('visible/hello').set(true)));
+await t('an approved teacher cannot show a course lecture', assertFails(G(T2).ref('visible/1,1').set(true)));
+await t('a student cannot show lectures', assertFails(db('a').ref('visible/1,1').set(true)));
+await t('T2 uploads a deck (details)', assertSucceeds(G(T2).ref('decks/meera6a2').set(deck)));
+await t('T2 uploads its slide images', assertSucceeds(G(T2).ref('deckSlides/meera6a2').set({ 0: img, 1: img })));
+await t('a slide must be an image', assertFails(G(T2).ref('deckSlides/meera6a2/2').set('<script>')));
+await t('T2 shows her own deck to students', assertSucceeds(G(T2).ref('visible/d-meera6a2').set(true)));
+await t('anyone, even signed out, reads deck details and slides', assertSucceeds(db(null).ref('deckSlides/meera6a2/0').get()));
+await t('a deck must name a unit 1-12', assertFails(G(T2).ref('decks/meera6a3').set(Object.assign({}, deck, { unit: 13 }))));
+await t('nobody uploads a deck in someone else\'s name', assertFails(G(T2).ref('decks/fake6a4').set(Object.assign({}, deck, { owner: ADMIN }))));
+await t('an unapproved teacher cannot upload', assertFails(G(X).ref('decks/ravi6a5').set(Object.assign({}, deck, { owner: X }))));
+await t('a student cannot upload', assertFails(db('a').ref('decks/stud6a6').set(Object.assign({}, deck, { owner: 'a' }))));
+await t('the admin uploads a deck too', assertSucceeds(G(ADMIN).ref('decks/sai7b1').set(Object.assign({}, deck, { owner: ADMIN, ownerName: 'Sai', unit: 7 }))));
+await t('T2 cannot change the admin\'s deck', assertFails(G(T2).ref('decks/sai7b1/title').set('mine now')));
+await t('T2 cannot add slides to the admin\'s deck', assertFails(G(T2).ref('deckSlides/sai7b1/0').set(img)));
+await t('T2 cannot show the admin\'s deck', assertFails(G(T2).ref('visible/d-sai7b1').set(true)));
+await t('T2 cannot take over her deck\'s ownership', assertFails(G(T2).ref('decks/meera6a2/owner').set(X)));
+await t('the admin hides T2\'s deck', assertSucceeds(G(ADMIN).ref('visible/d-meera6a2').set(false)));
+await t('T2 deletes her slides', assertSucceeds(G(T2).ref('deckSlides/meera6a2').remove()));
+await t('T2 deletes her deck', assertSucceeds(G(T2).ref('decks/meera6a2').remove()));
+await t('the admin deletes any deck', assertSucceeds(G(ADMIN).ref('decks/sai7b1').remove()));
 
 // --- ending a class: only its owner or the admin
 await t('T2 stamps the end time on her class record', assertSucceeds(G(T2).ref('classes/' + T2 + '/' + sidB + '/ended').set(ts)));

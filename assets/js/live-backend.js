@@ -16,9 +16,11 @@
   // ---------------------------------------------------------------- where am I?
   // BASE = the site root that holds index.html, unitNN/ and classroom/ (e.g. /UACB604-Computational-Genomics/ on Pages)
   var path = location.pathname;
-  var m = path.match(/^(.*?\/)(unit\d+\/|classroom\/)/);
+  var m = path.match(/^(.*?\/)(unit\d+\/|classroom\/|slides\/)/);
   var BASE = m ? m[1] : path.replace(/[^\/]*$/, '');
   var DECK = (path.match(/(unit\d+\/[^\/]+\.html)$/) || [])[1] || null;
+  // slides uploaded as PDF by a teacher: slides/view.html?deck=ID is the lecture "slides/ID"
+  if (/slides\/view\.html$/.test(path) && /^[a-z0-9]{6,24}$/.test(params.get('deck') || '')) DECK = 'slides/' + params.get('deck');
 
   var backend = params.get('backend');
   try { if (!backend) backend = sessionStorage.getItem(MODE); } catch (e) {}
@@ -28,7 +30,11 @@
   try { sessionStorage.setItem(MODE, backend); if (emulator) sessionStorage.setItem(MODE + '-emu', '1'); } catch (e) {}
 
   function extra() { return emulator ? '&emulator=1' : ''; }
-  function url(rel, query) { return BASE + rel + (query ? '?' + query : ''); }
+  function url(rel, query) {
+    var d = /^slides\/([a-z0-9]{6,24})$/.exec(rel);
+    if (d) return BASE + 'slides/view.html?deck=' + d[1] + (query ? '&' + query : '');
+    return BASE + rel + (query ? '?' + query : '');
+  }
   // Firebase keys cannot contain . # $ [ ] / : encode reversibly ( . -> ,  / -> |  others -> _ )
   function key(s) { return String(s).replace(/\./g, ',').replace(/\//g, '|').replace(/[#$\[\]]/g, '_'); }
   function unkey(s) { return String(s).replace(/,/g, '.').replace(/\|/g, '/'); }
@@ -282,12 +288,33 @@
       },
       dismiss: function (uid) { return db.ref('requests/' + uid).remove(); },
       removeTeacher: function (uid) { return db.ref('teachers/' + uid).remove(); },
-      // which units the course home page shows to students (admin only; anyone may read)
-      watchPublished: function (cb) {
-        var r = db.ref('published'), h = r.on('value', function (s) { cb(s.val() || {}); });
+      // which lectures the course home page shows: key "1,1" for lecture 1.1, "d-ID" for an uploaded deck
+      watchVisible: function (cb) {
+        var r = db.ref('visible'), h = r.on('value', function (s) { cb(s.val() || {}); });
         return function () { r.off('value', h); };
       },
-      setPublished: function (unit, on) { return db.ref('published/' + unit).set(!!on); },
+      setVisible: function (k, on) { return db.ref('visible/' + k).set(!!on); },
+      // slides uploaded as PDF: details under decks/ID, one image per slide under deckSlides/ID/i
+      watchDecks: function (cb) {
+        var r = db.ref('decks'), h = r.on('value', function (s) { cb(s.val() || {}); });
+        return function () { r.off('value', h); };
+      },
+      uploadDeck: function (meta, images, progress) {
+        var u = auth.currentUser, id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(0, 12);
+        var d = { title: meta.title, unit: +meta.unit, num: meta.num || '', owner: u.uid, ownerName: (u.displayName || u.email || 'Teacher').slice(0, 80), n: images.length, created: sv };
+        var chain = db.ref('decks/' + id).set(d);
+        images.forEach(function (img, i) {
+          chain = chain.then(function () { return db.ref('deckSlides/' + id + '/' + i).set(img); }).then(function () { progress && progress(i + 1, images.length); });
+        });
+        return chain.then(function () { return id; }, function (e) {   // undo a half upload
+          return db.ref('deckSlides/' + id).remove().catch(function () {}).then(function () { return db.ref('decks/' + id).remove().catch(function () {}); }).then(function () { throw e; });
+        });
+      },
+      deleteDeck: function (id) {
+        return db.ref('visible/d-' + id).remove().catch(function () {})
+          .then(function () { return db.ref('deckSlides/' + id).remove(); })
+          .then(function () { return db.ref('decks/' + id).remove(); });
+      },
       session: function () { return session; },
       teacherQuery: function () { return 'role=teacher' + extra(); },
       setState: function (s) {

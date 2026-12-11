@@ -102,20 +102,7 @@
     <p class="muted small" id="opennote" style="margin:16px 0 0">Lecture slides and notebooks appear here unit by unit as the course goes on.</p>
   </section>
 
-  <section class="panel unitsec" id="unit-1" hidden>
-  <h2 class="unit"><span class="n">1</span>Genomes, omics and where the data lives</h2>
-  <div id="u1"></div>
-  </section>
-
-  <section class="panel unitsec" id="unit-2" hidden>
-  <h2 class="unit"><span class="n">2</span>Sequencing technologies, file formats and data retrieval</h2>
-  <div id="u2"></div>
-  </section>
-
-  <section class="panel unitsec" id="unit-3" hidden>
-  <h2 class="unit"><span class="n">3</span>Linux and R for genomics</h2>
-  <div id="u3"></div>
-  </section>
+  <div id="units"></div>
 
   <footer>Notebooks open in Google Colab (sign in with a Google account). For R notebooks choose <b>Runtime → Change runtime type → R</b>.
   Reference books: Brown, <i>Genomes 5</i>; Pevsner, <i>Bioinformatics and Functional Genomics</i>; Akalin, <i>Computational Genomics with R</i>; Buffalo, <i>Bioinformatics Data Skills</i>.</footer>
@@ -155,48 +142,58 @@ function render(list) { return list.map(function (l) {
   return '<div class="lect"><div class="t"><span class="n">' + l[0] + '</span><b>' + l[1] + '</b><span class="d">' + l[2] + '</span></div>' +
     '<div class="links"><a class="btn ghost" href="' + l[3] + '">Slides</a><a class="nb" href="' + COLAB + l[4] + '" target="_blank" rel="noopener">Notebook <span class="n">' + l[5] + '</span></a></div></div>';
 }).join(''); }
-document.getElementById('u1').innerHTML = render(U1);
-document.getElementById('u2').innerHTML = render(U2);
-document.getElementById('u3').innerHTML = render(U3);
 
-// Syllabus table, and the units the course admin has opened to students (teacher page → "Units visible to students").
-// Anywhere other than the public site (laptop classroom server, local preview) every unit is shown.
+// Syllabus table and the lectures students can open. Which lectures show is set on the teacher page
+// ("Lectures visible to students"), stored in Firebase under /visible: "1,1" for lecture 1.1, "d-ID" for uploaded slides.
+// Anywhere other than the public site (laptop classroom server, local preview) every course lecture is shown.
 (function () {
   var LECTURES = { 1: U1, 2: U2, 3: U3 };
-  var cfg = window.UACB_FIREBASE || {};
-  function draw(open) {
-    var any = false;
-    document.querySelector('#syllabus tbody').innerHTML = window.UACB_SYLLABUS.map(function (u) {
-      var sec = document.getElementById('unit-' + u.n), isOpen = !!open[u.n] && !!sec && (LECTURES[u.n] || []).length > 0;
-      if (sec) sec.hidden = !isOpen;
-      if (isOpen) any = true;
-      return '<tr' + (isOpen ? ' class="open"' : '') + '><td class="n">' + u.n + '</td><td class="u"><b><span class="mn">' + u.n + ' · </span>' + u.title + '</b><span>' + u.topics + '</span></td>' +
-        '<td class="s">' + (isOpen ? '<a class="go" href="#unit-' + u.n + '">Lectures ↓</a>' : '') + '</td></tr>';
-    }).join('');
-    document.getElementById('opennote').textContent = any ? 'Open units link to their lecture slides and notebooks below'
-      : 'Lecture slides and notebooks appear here unit by unit as the course goes on';
-    // the chromosome bar: one band per unit, the centromere between units 6 and 7
-    var nOpen = 0;
-    function band(u) {
-      var on = !document.getElementById('unit-' + u.n) ? false : !document.getElementById('unit-' + u.n).hidden;
-      if (on) nOpen++;
-      var tip = 'Unit ' + u.n + ': ' + u.title + (on ? ' (open)' : '');
-      return on ? '<a class="band open" href="#unit-' + u.n + '" title="' + tip + '">' + u.n + '</a>'
-                : '<span class="band" title="' + tip + '">' + u.n + '</span>';
-    }
-    var S = window.UACB_SYLLABUS;
-    document.getElementById('ideo').innerHTML = '<div class="arm">' + S.slice(0, 6).map(band).join('') + '</div><div class="cen"></div><div class="arm">' + S.slice(6).map(band).join('') + '</div>';
-    document.getElementById('openmeta').textContent = nOpen + ' of ' + S.length + ' units open';
+  var S = window.UACB_SYLLABUS, cfg = window.UACB_FIREBASE || {};
+  function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
+  function deckRow(id, d) {
+    return '<div class="lect"><div class="t"><span class="n">' + esc(d.num || '·') + '</span><b>' + esc(d.title) + '</b><span class="d">Slides by ' + esc(d.ownerName) + '</span></div>' +
+      '<div class="links"><a class="btn ghost" href="slides/view.html?deck=' + id + (emu ? '&emulator=1' : '') + '">Slides</a><span class="nb"></span></div></div>';
   }
-  draw({});
+  function draw(vis, decks, all) {
+    var units = {}, total = 0, nOpen = 0;
+    S.forEach(function (u) { units[u.n] = []; });
+    Object.keys(LECTURES).forEach(function (n) {
+      LECTURES[n].forEach(function (l) { if (all || vis[l[0].replace('.', ',')]) units[n].push({ num: l[0], html: render([l]) }); });
+    });
+    Object.keys(decks || {}).forEach(function (id) {
+      var d = decks[id];
+      if (d && units[d.unit] && (vis['d-' + id])) units[d.unit].push({ num: d.num || '~', html: deckRow(id, d) });
+    });
+    document.querySelector('#syllabus tbody').innerHTML = S.map(function (u) {
+      var items = units[u.n].sort(function (a, b) { return String(a.num).localeCompare(String(b.num), undefined, { numeric: true }); });
+      var open = items.length > 0;
+      total += items.length; if (open) nOpen++;
+      return '<tr' + (open ? ' class="open"' : '') + '><td class="n">' + u.n + '</td><td class="u"><b><span class="mn">' + u.n + ' · </span>' + u.title + '</b><span>' + u.topics + '</span></td>' +
+        '<td class="s">' + (open ? '<a class="go" href="#unit-' + u.n + '">' + items.length + (items.length === 1 ? ' lecture' : ' lectures') + ' ↓</a>' : '') + '</td></tr>';
+    }).join('');
+    document.getElementById('units').innerHTML = S.filter(function (u) { return units[u.n].length; }).map(function (u) {
+      return '<section class="panel unitsec" id="unit-' + u.n + '"><h2 class="unit"><span class="n">' + u.n + '</span>' + u.title + '</h2>' +
+        units[u.n].map(function (x) { return x.html; }).join('') + '</section>';
+    }).join('');
+    // the chromosome bar: one band per unit, filled when it has open lectures; the centromere between units 6 and 7
+    function band(u) {
+      var k = units[u.n].length, tip = 'Unit ' + u.n + ': ' + u.title + (k ? ' (' + k + ' open)' : '');
+      return k ? '<a class="band open" href="#unit-' + u.n + '" title="' + tip + '">' + u.n + '</a>' : '<span class="band" title="' + tip + '">' + u.n + '</span>';
+    }
+    document.getElementById('ideo').innerHTML = '<div class="arm">' + S.slice(0, 6).map(band).join('') + '</div><div class="cen"></div><div class="arm">' + S.slice(6).map(band).join('') + '</div>';
+    document.getElementById('openmeta').textContent = total + (total === 1 ? ' lecture' : ' lectures') + ' open';
+    document.getElementById('opennote').textContent = total ? 'Open units link to their lecture slides and notebooks below'
+      : 'Lecture slides and notebooks appear here lecture by lecture as the course goes on';
+  }
+  draw({}, {}, false);
   var emu = /[?&]emulator=1\b/.test(location.search);   // tests only
   var onSite = /\.github\.io$/.test(location.hostname) && cfg.apiKey && cfg.databaseURL;
-  if (!emu && !onSite) { var all = {}; window.UACB_SYLLABUS.forEach(function (u) { all[u.n] = true; }); draw(all); return; }
-  var src = emu ? 'http://127.0.0.1:9000/published.json?ns=demo-uacb604' : cfg.databaseURL.replace(/\/$/, '') + '/published.json';
-  fetch(src, { cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : {}; })
-    .then(function (open) { draw(open || {}); })
-    .catch(function () {});
+  if (!emu && !onSite) { draw({}, {}, true); return; }
+  function get(path) {
+    var u = emu ? 'http://127.0.0.1:9000/' + path + '.json?ns=demo-uacb604' : cfg.databaseURL.replace(/\/$/, '') + '/' + path + '.json';
+    return fetch(u, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  Promise.all([get('visible'), get('decks')]).then(function (r) { draw(r[0] || {}, r[1] || {}, false); });
 })();
 </script>
 </body>
