@@ -25,4 +25,4 @@ Interactive lecture slides and notebooks for UACB-604 (B.Sc. AI & Computational 
 | 11 | Prokaryotic genomics | — |
 | 12 | Microbiomes and metagenomics | — |
 
-**📁 [Course material folder (Google Drive)](https://drive.google.com/drive/folders/1HtAPuUvJzWdPh2B4oVh3ZuE9SpPWqj6O?usp=sharing)**: files shared by the teachers, open to anyone with the link.
+**📁 [Reference material folder (Google Drive)](https://drive.google.com/drive/folders/1HtAPuUvJzWdPh2B4oVh3ZuE9SpPWqj6O?usp=sharing)**: files shared by the teachers, open to anyone with the link.
