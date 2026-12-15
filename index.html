@@ -62,6 +62,9 @@
   .lect .t span.d { grid-column: 2; color: var(--ink2); font-size: 14px; }
   .links { display: flex; gap: 16px; align-items: center; justify-content: flex-end; }
   .links .nb { width: 132px; }
+  .links .dl { font-size: 14px; text-decoration: none; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .links .dl:hover { color: var(--accent-ink); }
+  .links .dl[aria-busy] { opacity: .6; pointer-events: none; }
   .links .nb { font-size: 14px; text-decoration: none; color: var(--ink2); display: inline-flex; gap: 6px; align-items: center; }
   .links .nb:hover { color: var(--accent-ink); }
   .links .nb .n { font-size: 12px; }
@@ -86,9 +89,10 @@
       <p class="lede">Genomes read as data: sequences, reads, assemblies and the statistics behind them. Every lecture has interactive slides and a Google Colab notebook.</p>
       <div class="actions">
         <a id="joinlive" hidden class="btn" href="classroom/join.html">Join the live class</a>
+        <a class="btn ghost" href="https://drive.google.com/drive/folders/1HtAPuUvJzWdPh2B4oVh3ZuE9SpPWqj6O?usp=sharing" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Course material</a>
         <a class="btn ghost" href="https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Reference textbooks</a>
       </div>
-      <p class="note">Textbooks open in Google Drive. Sign in with the Google account the folder is shared with</p>
+      <p class="note">Both open in Google Drive. For the textbooks, sign in with the Google account the folder is shared with</p>
       <p class="howto">In the slides: <kbd>←</kbd> <kbd>→</kbd> to move, <kbd>F</kbd> full screen, <kbd>Esc</kbd> overview. Lecture 1.2 means Unit 1, Lecture 2</p>
     </div>
     <figure class="helix" data-helix style="margin:0"><figcaption>φX174 genome · first 30 base pairs</figcaption></figure>
@@ -110,6 +114,7 @@
 <script src="assets/js/firebase-config.js"></script>
 <script src="assets/js/syllabus.js"></script>
 <script src="assets/js/genome-art.js"></script>
+<script src="assets/js/deck-pdf.js"></script>
 <script>
 // show "Join the live class" when the cloud classroom is configured, or when served by the laptop server
 (function () {
@@ -140,7 +145,7 @@ var U3 = [
 ];
 function render(list) { return list.map(function (l) {
   return '<div class="lect"><div class="t"><span class="n">' + l[0] + '</span><b>' + l[1] + '</b><span class="d">' + l[2] + '</span></div>' +
-    '<div class="links"><a class="btn ghost" href="' + l[3] + '">Slides</a><a class="nb" href="' + COLAB + l[4] + '" target="_blank" rel="noopener">Notebook <span class="n">' + l[5] + '</span></a></div></div>';
+    '<div class="links"><a class="btn ghost" href="' + l[3] + '">Slides</a><a class="dl" href="downloads/' + l[3].split('/').pop().replace('.html', '.pdf') + '" download title="Download these slides as PDF"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>PDF</a><a class="nb" href="' + COLAB + l[4] + '" target="_blank" rel="noopener">Notebook <span class="n">' + l[5] + '</span></a></div></div>';
 }).join(''); }
 
 // Syllabus table and the lectures students can open. Which lectures show is set on the teacher page
@@ -152,7 +157,7 @@ function render(list) { return list.map(function (l) {
   function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; }
   function deckRow(id, d) {
     return '<div class="lect"><div class="t"><span class="n">' + esc(d.num || '·') + '</span><b>' + esc(d.title) + '</b><span class="d">Slides by ' + esc(d.ownerName) + '</span></div>' +
-      '<div class="links"><a class="btn ghost" href="slides/view.html?deck=' + id + (emu ? '&emulator=1' : '') + '">Slides</a><span class="nb"></span></div></div>';
+      '<div class="links"><a class="btn ghost" href="slides/view.html?deck=' + id + (emu ? '&emulator=1' : '') + '">Slides</a><a class="dl" href="#" data-deck="' + id + '" title="Download these slides as PDF"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>PDF</a><span class="nb"></span></div></div>';
   }
   function draw(vis, decks, all) {
     var units = {}, total = 0, nOpen = 0;
@@ -193,7 +198,19 @@ function render(list) { return list.map(function (l) {
     var u = emu ? 'http://127.0.0.1:9000/' + path + '.json?ns=demo-uacb604' : cfg.databaseURL.replace(/\/$/, '') + '/' + path + '.json';
     return fetch(u, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
-  Promise.all([get('visible'), get('decks')]).then(function (r) { draw(r[0] || {}, r[1] || {}, false); });
+  var shown = {};
+  Promise.all([get('visible'), get('decks')]).then(function (r) { shown = r[1] || {}; draw(r[0] || {}, shown, false); });
+  // uploaded slides are stored as images: put them together as a PDF on this device
+  document.getElementById('units').addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-deck]'); if (!a) return;
+    e.preventDefault(); if (a.hasAttribute('aria-busy')) return;
+    var id = a.dataset.deck, d = shown[id], label = a.lastChild, done = function (t) { label.textContent = t; a.removeAttribute('aria-busy'); };
+    a.setAttribute('aria-busy', 'true'); label.textContent = 'Preparing…';
+    get('deckSlides/' + id).then(function (m) {
+      var imgs = []; for (var i = 0; i < d.n; i++) imgs.push(m && m[i]);
+      DeckPdf.save((d.num ? d.num + ' ' : '') + d.title + '.pdf', imgs); done('PDF');
+    }).catch(function () { done('Try again'); });
+  });
 })();
 </script>
 </body>

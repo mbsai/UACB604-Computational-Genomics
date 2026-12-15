@@ -156,7 +156,9 @@
         if (t.role !== 'admin' && t.role !== 'teacher') throw new Error('this Google account is not an approved teacher (see the teacher page)');
         if (!t.mine) throw new Error('start your class on the teacher page first' + (t.current ? ' (the current class belongs to ' + t.current.ownerName + ')' : ''));
       }
+      var over = false;
       function broadcast() {
+        if (over) return;
         var i = Reveal.getIndices();
         B.setState({ deck: B.DECK, h: i.h, v: i.v || 0, f: i.f == null ? -1 : i.f }).catch(function (e) { setChip('⚠ ' + esc(e.message)); });
       }
@@ -176,10 +178,20 @@
         B.results(B.DECK, null).then(function (res) { showOverlay('Leaderboard: this lecture', res, true); });
       });
       B.onCounts(function (c) {
+        if (over) return;
         setChip('<span class="live-dot"></span> live · 👥 ' + c.joined + ' joined · ✍ ' + c.answered + ' answered this slide' +
           (c.away ? ' · <b class="live-away">👀 ' + c.away + ' away now</b>' : ''));
       }, function () { setChip('⚠ connection lost, retrying…'); });
       awayBubbles();
+      // any teacher may end a class that looks forgotten: say so here if this one was still being taught
+      if (B.watchCurrent) {
+        var mySession = t.current && t.current.session;
+        B.watchCurrent(function (c) {
+          if (!mySession || (c && c.session === mySession)) return;
+          over = true;
+          setChip('⚠ ' + (c ? esc(c.ownerName) + ' started another class' : 'this class was ended') + ': students no longer follow. Start a class on the teacher page to go on');
+        });
+      }
     }).catch(function (e) { setChip('⚠ ' + esc(e.message)); });
 
     // Any key closes the results overlay instead of moving the slides

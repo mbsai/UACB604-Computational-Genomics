@@ -111,11 +111,19 @@ await t('T2 deletes her slides', assertSucceeds(G(T2).ref('deckSlides/meera6a2')
 await t('T2 deletes her deck', assertSucceeds(G(T2).ref('decks/meera6a2').remove()));
 await t('the admin deletes any deck', assertSucceeds(G(ADMIN).ref('decks/sai7b1').remove()));
 
-// --- ending a class: only its owner or the admin
+// --- ending a class: any approved teacher or the admin (teachers forget to end theirs)
 await t('T2 stamps the end time on her class record', assertSucceeds(G(T2).ref('classes/' + T2 + '/' + sidB + '/ended').set(ts)));
 await t('T2 ends her own class', assertSucceeds(G(T2).ref('current').remove()));
 await t('admin starts class A again', assertSucceeds(G(ADMIN).ref('current').set({ session: sidA, started: ts, owner: ADMIN, ownerName: 'Sai' })));
-await t('T2 cannot end the admin\'s class', assertFails(G(T2).ref('current').remove()));
+await t('T2 cannot change the name on the admin\'s class record', assertFails(G(T2).ref('classes/' + ADMIN + '/' + sidA + '/name').set('x')));
+await t('a student cannot stamp an end time', assertFails(db('a').ref('classes/' + ADMIN + '/' + sidA + '/ended').set(ts)));
+await t('the end time must be now', assertFails(G(T2).ref('classes/' + ADMIN + '/' + sidA + '/ended').set(5)));
+await t('T2 stamps the end of the admin\'s forgotten class', assertSucceeds(G(T2).ref('classes/' + ADMIN + '/' + sidA + '/ended').set(ts)));
+await t('a student still cannot end it', assertFails(db('a').ref('current').remove()));
+await t('an unapproved teacher still cannot end it', assertFails(G(X).ref('current').remove()));
+await t('T2 ends the admin\'s forgotten class', assertSucceeds(G(T2).ref('current').remove()));
+await t('T2 cannot rewrite the end time afterwards', assertFails(G(T2).ref('classes/' + ADMIN + '/' + sidA + '/ended').set(ts)));
+await t('the admin starts class A once more', assertSucceeds(G(ADMIN).ref('current').set({ session: sidA, started: ts, owner: ADMIN, ownerName: 'Sai' })));
 await t('the admin ends any class', assertSucceeds(G(ADMIN).ref('current').remove()));
 
 // --- reading and deleting records

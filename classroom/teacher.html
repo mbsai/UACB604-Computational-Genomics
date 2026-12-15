@@ -23,6 +23,17 @@
   .tlist > div > span.muted { white-space: nowrap; font: 12px var(--mono); }
   .lect span .n { margin-right: 8px; }
   .lect a.btn.off { opacity: .45; }
+  .folder { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+  .folder summary { display: flex; align-items: center; gap: 8px; padding: 12px 16px; cursor: pointer; list-style: none; border-radius: 12px; }
+  .folder summary::-webkit-details-marker { display: none; }
+  .folder summary:hover { background: var(--raised); }
+  .folder summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .folder summary b { font-weight: 500; } .folder .ico { color: var(--muted); } .folder[open] .ico { color: var(--accent-ink); }
+  .folder .cnt { margin-left: auto; font-size: 13px; }
+  .folder .lect { border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0; background: none; flex-wrap: wrap; }
+  .folder .empty { margin: 0; padding: 0 16px 16px; }
+  .acts { display: flex; gap: 8px; margin-left: auto; }
+  .acts button { margin: 0; height: 36px; padding: 0 12px; font-size: 14px; }
   section > h2:first-child { margin-top: 0; }
   #count { font-variant-numeric: tabular-nums; }
   select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); }
@@ -67,6 +78,8 @@
       <p class="muted" style="margin:0">Students: open this address and type your name</p>
       <div class="join-url" id="url">…</div>
       <h2>Lectures <span class="muted small">(opens in teacher mode; press F for fullscreen on the projector)</span></h2>
+      <p class="small muted" id="folmsg" role="status"></p>
+      <input type="file" id="repfile" accept="application/pdf,.pdf" hidden>
       <div id="lectures"></div>
     </section>
     <section>
@@ -108,6 +121,7 @@
       </ul>
       <p class="small"><label><input type="checkbox" id="bubbles" checked> Show a rising name bubble on the slides when a student has been away for about 5–8 seconds</label></p>
       <h2>Resources</h2>
+      <p class="small"><a href="https://drive.google.com/drive/folders/1HtAPuUvJzWdPh2B4oVh3ZuE9SpPWqj6O?usp=sharing" target="_blank" rel="noopener">Course material (Google Drive)</a></p>
       <p class="small"><a href="https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link" target="_blank" rel="noopener">Reference textbooks (Google Drive)</a></p>
       <p class="muted small"><a href="#" class="signout" hidden>Sign out</a></p>
     </section>
@@ -156,13 +170,61 @@
     drawLectures(); drawVisible();
   }
   function vkey(l) { return l.deck ? 'd-' + l.deck : l.n.replace('.', ','); }
+  // one folder per teacher (the interactive course lectures have their own); own folder first
+  var folderOpen = {};
   function drawLectures() {
-    $('lectures').innerHTML = lectureList.map(function (l) {
-      return '<div class="lect"><span><span class="n">' + (l.n || '·') + '</span>' + esc(l.title) + (l.deck ? '<span class="tag">PDF</span>' : '') + '</span><a class="btn ghost' + (mine || B.kind !== 'cloud' ? '' : ' off') + '" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></div>';
-    }).join('') || '<p class="muted">No lectures found.</p>';
+    var cloud = B.kind === 'cloud', uid = me && me.uid, admin = me && me.role === 'admin', F = {};
+    F.course = { name: 'Course lectures', note: 'interactive', items: lectureList.filter(function (l) { return !l.deck; }) };
+    if (cloud && uid) F[uid] = { name: me.name, note: 'your slides', items: [] };
+    lectureList.forEach(function (l) {
+      if (!l.deck) return;
+      if (!F[l.owner]) F[l.owner] = { name: l.ownerName || 'Teacher', note: '', items: [] };
+      F[l.owner].items.push(l);
+    });
+    var hasOwn = !!(F[uid] && F[uid].items.length);
+    function rank(k) { return k === 'course' ? (hasOwn && !admin ? 1 : 0) : k === uid ? (hasOwn && !admin ? 0 : 1) : 2; }
+    var keys = Object.keys(F).sort(function (a, b) { return rank(a) - rank(b) || F[a].name.localeCompare(F[b].name); });
+    $('lectures').innerHTML = keys.map(function (k) {
+      var f = F[k], open = k in folderOpen ? folderOpen[k] : (k === 'course' ? admin || !hasOwn : k === uid);
+      return '<details class="folder" data-folder="' + esc(k) + '"' + (open ? ' open' : '') + '><summary><svg class="ico" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><b>' +
+        esc(f.name) + '</b>' + (f.note ? '<span class="muted small">' + f.note + '</span>' : '') + '<span class="n cnt">' + f.items.length + '</span></summary>' +
+        (f.items.map(function (l) {
+          var own = l.deck && l.owner === uid;
+          return '<div class="lect"><span><span class="n">' + esc(l.n || '·') + '</span>' + esc(l.title) + (l.deck ? '<span class="tag">' + l.slides + ' slides</span>' : '') + '</span><span class="acts">' +
+            (own ? '<button class="ghost" data-rep="' + l.deck + '">Replace</button>' : '') +
+            (l.deck && (own || admin) ? '<button class="ghost" data-del="' + l.deck + '">Delete</button>' : '') +
+            '<a class="btn ghost' + (mine || !cloud ? '' : ' off') + '" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></span></div>';
+        }).join('') || '<p class="small muted empty">No slides yet. Upload a PDF under “Upload slides”</p>') + '</details>';
+    }).join('');
+    $('lectures').querySelectorAll('summary').forEach(function (x) {
+      x.onclick = function () { folderOpen[x.parentNode.dataset.folder] = !x.parentNode.open; };   // remembered when the list redraws
+    });
     $('lectures').querySelectorAll('a.off').forEach(function (a) {
       a.onclick = function (e) { e.preventDefault(); alert('Start your class first (button at the top), then present.'); };
     });
+    $('lectures').querySelectorAll('[data-del]').forEach(function (b) {
+      b.onclick = function () {
+        var d = decks[b.dataset.del];
+        if (!confirm('Delete the slides "' + d.title + '"' + (d.owner === uid ? '' : ' uploaded by ' + d.ownerName) + '? Students can no longer open them. This cannot be undone.')) return;
+        B.deleteDeck(b.dataset.del).then(function () { $('folmsg').textContent = 'Deleted “' + d.title + '”'; }, function (e) { $('err').textContent = e.message; });
+      };
+    });
+    $('lectures').querySelectorAll('[data-rep]').forEach(function (b) {
+      b.onclick = function () { $('repfile').dataset.deck = b.dataset.rep; $('repfile').value = ''; $('repfile').click(); };
+    });
+  }
+  // Replace: pick a corrected PDF; title, unit and visibility stay. The old slides go only after the new ones are in.
+  var replacing = false;
+  function replaceChosen() {
+    var id = $('repfile').dataset.deck, d = decks[id], f = $('repfile').files[0], say = function (t) { $('folmsg').textContent = t; };
+    if (!f || !d || replacing) return;
+    if (!/\.pdf$/i.test(f.name)) { say('Choose a PDF file'); return; }
+    if (!confirm('Replace the ' + d.n + ' slides of "' + d.title + '" with ' + f.name + '?')) return;
+    replacing = true; $('err').textContent = '';
+    renderPdf(f, function (i, n) { say('Converting page ' + i + ' of ' + n + '…'); })
+      .then(function (imgs) { return B.replaceDeck(id, d, !!visible['d-' + id], imgs, function (i, n) { say('Uploading slide ' + i + ' of ' + n + '…'); }); })
+      .then(function () { say('Replaced “' + d.title + '”'); }, function (e) { say(''); $('err').textContent = 'Replace failed: ' + (e.message || e); })
+      .then(function () { replacing = false; });
   }
   function csvDownload(rows, name) {
     var text = rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n');
@@ -182,10 +244,11 @@
         (old ? ' <span class="err">It is from an earlier day: start a new class for today.</span>' : '');
     } else {
       $('classinfo').innerHTML = '<b>The current class belongs to ' + esc(c.ownerName) + '</b> (started ' + hm(c.started) + '). ' +
-        'Start your own class to present; theirs ends when you do.';
+        (Date.now() - c.started > 2 * 3600 * 1000 ? 'It started more than 2 hours ago and may have been left open. ' : '') +
+        'You can end it, or start your own class, which ends theirs.';
     }
     $('newsession').textContent = mine ? 'Start a new class' : 'Start my class';
-    $('endclass').hidden = !(c && (mine || me.role === 'admin'));
+    $('endclass').hidden = !c;   // any teacher: colleagues often close the tab without ending
     $('endclass').textContent = mine || !c ? 'End class' : 'End ' + c.ownerName + '\'s class';
     drawLectures();
     watchRoster();
@@ -200,7 +263,7 @@
   $('endclass').onclick = function () {
     var c = B.current(); if (!c) return;
     if (!confirm((c.owner === me.uid ? 'End your class now?' : 'End ' + c.ownerName + '\'s class now?') + ' Students stop following the slides. Answers and attendance stay under Records.')) return;
-    B.endSession().then(function () { $('datafile').textContent = 'Class ended. Its records are under Records.'; drawClass(); },
+    B.endSession(c.session).then(function () { $('datafile').textContent = 'Class ended. ' + (c.owner === me.uid ? 'Its' : c.ownerName + ' finds the') + ' records under Records.'; drawClass(); },
       function (e) { $('err').textContent = e.message; });
   };
   $('newsession').onclick = function () {
@@ -232,27 +295,20 @@
   function drawVisible() {
     if (!me || B.kind !== 'cloud') return;
     var admin = me.role === 'admin', S = window.UACB_SYLLABUS || [];
-    var mineOnly = lectureList.filter(function (l) { return admin || (l.deck && l.owner === me.uid); });
-    $('vishelp').textContent = admin ? 'The course home page always shows the syllabus. Tick a lecture to show its slides there; it changes at once.'
-      : 'Tick your uploaded slides to show them on the course home page; it changes at once. The course admin decides about the other lectures.';
+    var mineOnly = lectureList.filter(function (l) { return l.deck ? l.owner === me.uid : admin; });   // only what this teacher owns
+    $('vishelp').textContent = admin ? 'The course home page always shows the syllabus. Tick a course lecture, or slides you uploaded, to show them there. Each teacher decides about their own slides.'
+      : 'Tick your slides to show them to students on the course home page, where they can also download them. It changes at once.';
     $('visible').innerHTML = S.map(function (u) {
       var ls = mineOnly.filter(function (l) { return l.unit === u.n; });
       if (!ls.length) return '';
       return '<p class="vunit"><b>Unit ' + u.n + '</b> · ' + esc(u.title) + '</p><div class="tlist">' + ls.map(function (l) {
-        var k = vkey(l), canDel = l.deck && (admin || l.owner === me.uid);
+        var k = vkey(l);
         return '<div><label><input type="checkbox" data-key="' + k + '"' + (visible[k] ? ' checked' : '') + '> <b>' + esc(l.n || '·') + '</b> ' + esc(l.title) + '</label>' +
-          (l.deck ? '<span class="row"><span class="who">' + esc(l.ownerName || '') + ' · ' + l.slides + ' slides</span>' + (canDel ? '<button class="ghost" data-del="' + l.deck + '">Delete</button>' : '') + '</span>' : '') + '</div>';
+          (l.deck ? '<span class="who">' + l.slides + ' slides</span>' : '') + '</div>';
       }).join('') + '</div>';
     }).join('') || '<p class="small muted">No uploaded slides yet.</p>';
     $('visible').querySelectorAll('[data-key]').forEach(function (c) {
       c.onchange = function () { B.setVisible(c.dataset.key, c.checked).catch(function (e) { $('err').textContent = e.message; c.checked = !c.checked; }); };
-    });
-    $('visible').querySelectorAll('[data-del]').forEach(function (b) {
-      b.onclick = function () {
-        var d = decks[b.dataset.del];
-        if (!confirm('Delete the uploaded slides "' + d.title + '"? Students can no longer open them. This cannot be undone.')) return;
-        B.deleteDeck(b.dataset.del).catch(function (e) { $('err').textContent = e.message; });
-      };
     });
   }
 
@@ -305,7 +361,7 @@
             function (i, n) { $('uplmsg').textContent = 'Uploading slide ' + i + ' of ' + n + '…'; });
         })
         .then(function () {
-          $('uplmsg').textContent = 'Uploaded. It is in your Lectures list; tick it under "Lectures visible to students" when students should see it';
+          $('uplmsg').textContent = 'Uploaded to your folder under Lectures. Tick it under "Lectures visible to students" when students should see it';
           $('pdf').value = ''; $('dtitle').value = ''; $('dnum').value = '';
         }, function (e) { $('uplmsg').textContent = ''; $('err').textContent = 'Upload failed: ' + (e.message || e); })
         .then(function () { $('upload').disabled = false; });
@@ -366,7 +422,10 @@
         B.watchDecks(function (d) { decks = d; rebuildLectures(); });
         B.watchVisible(function (v) { visible = v; drawVisible(); });
       });
+      $('repfile').onchange = replaceChosen;
       drawClass();
+      var shown = JSON.stringify(B.current());
+      B.watchCurrent(function (c) { var k = JSON.stringify(c); if (k !== shown) { shown = k; drawClass(); } });
     } else {
       $('classbox').hidden = true;
       $('clear').hidden = false;

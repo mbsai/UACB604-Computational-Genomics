@@ -27,4 +27,6 @@ Interactive lecture slides and notebooks for UACB-604 (B.Sc. AI & Computational 
 
 **Reference books:** Brown, *Genomes 5*; Pevsner, *Bioinformatics and Functional Genomics*; Akalin, *Computational Genomics with R*; Buffalo, *Bioinformatics Data Skills*; Wickham et al., *R for Data Science*.
 
+**📁 [Course material folder (Google Drive)](https://drive.google.com/drive/folders/1HtAPuUvJzWdPh2B4oVh3ZuE9SpPWqj6O?usp=sharing)**: open to anyone with the link.
+
 **📚 [Reference textbooks folder (Google Drive)](https://drive.google.com/drive/folders/1h_U3ef6Bg6ijpv4guQqnmOp0cUX2ZQFF?usp=drive_link)**: sign in with the Google account the folder is shared with.

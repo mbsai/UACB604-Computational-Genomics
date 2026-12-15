@@ -256,14 +256,21 @@
           .then(function () { session = sid; return currentSession(); }).then(function () { return sid; });
       },
       current: function () { return currentInfo; },
-      // end the running class: students stop following; its records stay. Only its owner or the admin may.
-      endSession: function () {
+      // end the running class: students stop following; its records stay. Any approved teacher may, because
+      // teachers often close the tab without ending. `expected` = the class shown on screen when they clicked.
+      endSession: function (expected) {
         return init().then(currentSession).then(function () {
           var c = currentInfo; if (!c) return null;
-          return db.ref('current').remove()
-            .then(function () { return db.ref('classes/' + c.owner + '/' + c.session + '/ended').set(sv).catch(function () {}); })
+          if (expected && c.session !== expected) throw new Error('Another class has started in the meantime (' + c.ownerName + '). Nothing was ended');
+          return db.ref('classes/' + c.owner + '/' + c.session + '/ended').set(sv).catch(function () {})   // first: allowed only while it is current
+            .then(function () { return db.ref('current').remove(); })
             .then(function () { currentInfo = null; session = null; return c.session; });
         });
+      },
+      // keep the teacher page up to date when a class starts or ends elsewhere
+      watchCurrent: function (cb) {
+        var r = db.ref('current'), h = r.on('value', function (s) { currentInfo = s.exists() ? s.val() : null; session = currentInfo ? currentInfo.session : null; cb(currentInfo); });
+        return function () { r.off('value', h); };
       },
       // my classes (admin: everyone's), newest first: [{sid, started, name, owner}]
       classes: function (all) {
@@ -308,6 +315,13 @@
         });
         return chain.then(function () { return id; }, function (e) {   // undo a half upload
           return db.ref('deckSlides/' + id).remove().catch(function () {}).then(function () { return db.ref('decks/' + id).remove().catch(function () {}); }).then(function () { throw e; });
+        });
+      },
+      // corrected slides: upload the new PDF first, keep title, unit and visibility, then remove the old one
+      replaceDeck: function (id, old, wasVisible, images, progress) {
+        var self = this;
+        return this.uploadDeck({ title: old.title, unit: old.unit, num: old.num }, images, progress).then(function (nid) {
+          return (wasVisible ? self.setVisible('d-' + nid, true) : Promise.resolve()).then(function () { return self.deleteDeck(id); }).then(function () { return nid; });
         });
       },
       deleteDeck: function (id) {
