@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3.4 R for Genomics</title>
+<title>R for Genomics</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -30,11 +30,11 @@
 
 <!-- 1 · Title -->
 <section class="title-slide">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 3.4</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>R for genomics:<br>vectors all the way down</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">vectors · types · indexing · data frames · summaries · functions · ggplot2</p>
-  <aside class="notes">45–50 min. Every example uses the real E. coli K-12 gene table (4,506 genes) from Lecture 3.2, now in R. Maths: vectors and element-wise operations, recycling, indicator functions, mean vs median.</aside>
+  <aside class="notes">45–50 min. Every example uses the real E. coli K-12 gene table (4,506 genes) from <i>Pipes and filters</i>, now in R. Maths: vectors and element-wise operations, recycling, indicator functions, mean vs median.</aside>
 </section>
 
 <!-- 2 · Warm-up -->
@@ -67,13 +67,13 @@
       <ul>
         <li><b>Functions</b> take arguments in brackets: <code>round(x, digits = 2)</code>.</li>
         <li><code>[1]</code> before output = "this line starts with element 1".</li>
-        <li>Packages add functions: <b>CRAN</b> has 25,927; <b>Bioconductor</b> 3.24 has 2,540 for biology (Lecture 3.5).</li>
+        <li>Packages add functions: <b>CRAN</b> has 25,927; <b>Bioconductor</b> 3.24 has 2,540 for biology (see <i>Bioconductor packages</i>).</li>
         <li>Where to run it: <b>Colab</b> (Runtime → R), <b>RStudio</b> on your laptop, or <code>R</code> in a terminal.</li>
       </ul>
-      <div class="callout">The same numbers as in 3.2, now as R objects you can compute with.</div>
+      <div class="callout">The same numbers as in the shell, now as R objects you can compute with.</div>
     </div>
   </div>
-  <aside class="notes">3 min. Counts fetched 30 Nov 2026 from CRAN's package index and Bioconductor's release VIEWS file. 971 genes per Mb is the bacterial "about one gene per kb" from Lecture 1.3.</aside>
+  <aside class="notes">3 min. Counts fetched 30 Nov 2026 from CRAN's package index and Bioconductor's release VIEWS file. 971 genes per Mb is the bacterial "about one gene per kb" from <i>Genome organisation</i>.</aside>
 </section>
 
 <!-- 4 · Vectors -->
@@ -135,7 +135,7 @@
     <div class="rcon" id="idx-out" style="margin-top:0.4em;min-height:3.4em;font-size:0.62em"></div>
   </div>
   <p class="small" style="text-align:center">Positive numbers pick, negative numbers drop, names pick by name, and a <b>logical</b> vector keeps the TRUE positions.</p>
-  <aside class="notes">5 min. Real lengths of eight E. coli genes. R is 1-based like GFF and GenBank (Lecture 1.5); Python is 0-based. len[0] returns an empty vector, not an error: a common silent bug.</aside>
+  <aside class="notes">5 min. Real lengths of eight E. coli genes. R is 1-based like GFF and GenBank (see <i>Public databases</i>); Python is 0-based. len[0] returns an empty vector, not an error: a common silent bug.</aside>
 </section>
 
 <!-- 8 · prfB -->
@@ -153,7 +153,7 @@
     <div class="small">
       <p style="margin-top:0"><code>pc$length %% 3 != 0</code> is a vector of 4,290 TRUE/FALSE values: an <b>indicator function</b> \(\mathbf 1[\ell_i \bmod 3 \neq 0]\). <code>sum()</code> of it counts the TRUEs.</p>
       <div class="callout">1,099 = 3 × 366 + 1. <b>prfB</b> makes release factor 2, and the ribosome must <b>slip one base</b> (a programmed +1 frameshift) to read it. The annotation calls it "ribosomal slippage". The gene regulates itself.</div>
-      <p>The rule "coding length is a multiple of 3" (Lecture 1.3) holds for 4,289 genes; the exception is real biology, not an error.</p>
+      <p>The rule "coding length is a multiple of 3" (see <i>Genome organisation</i>) holds for 4,289 genes; the exception is real biology, not an error.</p>
     </div>
   </div>
   <aside class="notes">3 min. %% is modulo (primer §15). This is the real result on the NCBI annotation. RF2 frameshifting: when RF2 is scarce, the ribosome pauses at an in-frame UGA, slips +1, and makes full-length RF2; when RF2 is plentiful it terminates early. Primer §46.</aside>
@@ -200,7 +200,7 @@
       <p class="mono" style="font-size:0.85em">genes$length &lt;- genes$end - genes$start + 1</p>
     </div>
   </div>
-  <aside class="notes">4 min. Real output. The table is the GFF from 3.2, filtered to the 4,506 gene rows; name and biotype were pulled out of column 9 with sub() (in the notebook). df[rows, cols]: the comma separates the two dimensions, like a matrix entry a_ij.</aside>
+  <aside class="notes">4 min. Real output. The table is the GFF from the shell lecture, filtered to the 4,506 gene rows; name and biotype were pulled out of column 9 with sub() (in the notebook). df[rows, cols]: the comma separates the two dimensions, like a matrix entry a_ij.</aside>
 </section>
 
 <!-- 11 · Summaries -->
@@ -218,10 +218,10 @@
    111    363             825  1542    76</div>
     <div>
       <img class="plot" src="../assets/img/unit3/ecoli_length_by_type.png" alt="Box plot of E. coli gene lengths by type, log scale" style="max-height:300px">
-      <p class="small" style="margin:0.3em 0 0">Mean 897 &gt; median 792: a long right tail pulls the mean up (Lecture 1.3, primer §6). <code>tapply</code> = split by group, apply a function to each group.</p>
+      <p class="small" style="margin:0.3em 0 0">Mean 897 &gt; median 792: a long right tail pulls the mean up (<i>Genome organisation</i>, primer §6). <code>tapply</code> = split by group, apply a function to each group.</p>
     </div>
   </div>
-  <aside class="notes">4 min. Real output. table() is sort | uniq -c from Lecture 3.2. tRNAs are all about 76 bp; the rRNA box is wide because it mixes 5S (~120 bp), 16S (~1,540) and 23S (~2,900): 7 operons × 3 + one extra 5S = 22.</aside>
+  <aside class="notes">4 min. Real output. table() is sort | uniq -c from <i>Pipes and filters</i>. tRNAs are all about 76 bp; the rRNA box is wide because it mixes 5S (~120 bp), 16S (~1,540) and 23S (~2,900): 7 operons × 3 + one extra 5S = 22.</aside>
 </section>
 
 <!-- 12 · Functions -->
@@ -293,8 +293,8 @@
     <li>prfB: the one E. coli gene whose length is not a multiple of 3, found in one line.</li>
   </ul>
   <div class="cols small">
-    <div class="panel"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.4_r_basics.ipynb" target="_blank">3.4_r_basics.ipynb</a><br>Read the real E. coli annotation, build the gene table, find prfB, summarise and plot.</div>
-    <div class="panel"><b>Reading:</b> Wickham et al., <i>R for Data Science</i>, ch. 1–4 · Akalin, <i>Computational Genomics with R</i>, ch. 2 (intro to R).<br><b>Next:</b> Lecture 3.5, Bioconductor packages for genomics.</div>
+    <div class="panel"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.4_r_basics.ipynb" target="_blank">r_basics.ipynb</a><br>Read the real E. coli annotation, build the gene table, find prfB, summarise and plot.</div>
+    <div class="panel"><b>Reading:</b> Wickham et al., <i>R for Data Science</i>, ch. 1–4 · Akalin, <i>Computational Genomics with R</i>, ch. 2 (intro to R).<br><b>Related topic:</b> Bioconductor packages for genomics.</div>
   </div>
 </section>
 

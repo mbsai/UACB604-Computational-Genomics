@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2.5 Finding and Downloading Data</title>
+<title>Finding and Downloading Data</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -19,7 +19,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide center">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 2.5</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Finding and downloading<br>sequencing data</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">SRA · BioProject · accessions · wget · FTP / FileZilla · checksums</p>
@@ -56,7 +56,7 @@
       </ul>
     </div>
   </div>
-  <aside class="notes">4 min. This is the RNA-seq study whose reads they decoded in Lecture 2.2.</aside>
+  <aside class="notes">4 min. This is the RNA-seq study whose reads they decoded in <i>Illumina short reads</i>.</aside>
 </section>
 
 <!-- 3b · Clicking through the websites -->
@@ -124,7 +124,7 @@
         <li>A <b>hash function</b> turns any amount of data into a short, fixed-size fingerprint.</li>
         <li>Same input → always the same fingerprint; tiny change → completely different one.</li>
         <li>Databases publish the MD5 of each file; after downloading, compute yours (<code>md5sum file</code>) and compare.</li>
-        <li>\(2^{128} \approx 3.4\times10^{38}\) possible fingerprints: an accidental match is (practically) impossible: the birthday problem from 2.3 again.</li>
+        <li>\(2^{128} \approx 3.4\times10^{38}\) possible fingerprints: an accidental match is (practically) impossible: the birthday problem from the linked-read barcodes again.</li>
       </ul>
       <p class="tiny">MD5 is fine for catching accidental corruption, but not for security against deliberate tampering (use SHA-256 there).</p>
     </div>
@@ -205,16 +205,16 @@
 <section>
   <h2>Unit 2 in one slide</h2>
   <table class="tbl" style="font-size:0.56em">
-    <tr><th>Lecture</th><th>Biology / practice</th><th>Maths</th></tr>
-    <tr><td>2.1</td><td>Sanger chain termination</td><td>geometric lengths, Phred \(Q=-10\log_{10}p\), optimum \(q=1/L\)</td></tr>
-    <tr><td>2.2</td><td>Illumina sequencing by synthesis</td><td>phasing decay \((1-\varepsilon)^n\), expected errors, coverage \(NL/G\)</td></tr>
-    <tr><td>2.3</td><td>PacBio, Nanopore, linked reads</td><td>binomial majority vote, N50, birthday problem</td></tr>
-    <tr><td>2.4</td><td>FASTA, GenBank, EMBL, XML, FASTQ, fast5</td><td>ASCII encoding, file-size arithmetic</td></tr>
-    <tr><td>2.5</td><td>SRA, accessions, wget, FTP</td><td>bits vs bytes, checksums</td></tr>
+    <tr><th>Biology / practice</th><th>Maths</th></tr>
+    <tr><td>Sanger chain termination</td><td>geometric lengths, Phred \(Q=-10\log_{10}p\), optimum \(q=1/L\)</td></tr>
+    <tr><td>Illumina sequencing by synthesis</td><td>phasing decay \((1-\varepsilon)^n\), expected errors, coverage \(NL/G\)</td></tr>
+    <tr><td>PacBio, Nanopore, linked reads</td><td>binomial majority vote, N50, birthday problem</td></tr>
+    <tr><td>file formats: FASTQ, FASTA, SAM/BAM, VCF, BED, GFF/GTF, GenBank …</td><td>ASCII encoding, file-size arithmetic</td></tr>
+    <tr><td>SRA, accessions, wget, FTP</td><td>bits vs bytes, checksums</td></tr>
   </table>
   <div class="cols" style="margin-top:0.5em">
-    <div class="panel small"><b>Notebook (Colab, Python + shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.5_data_retrieval.ipynb" target="_blank">2.5_data_retrieval.ipynb</a><br>Query ENA, total a project, download a run with wget, verify MD5.</div>
-    <div class="panel small"><b>Reading:</b> Buffalo, ch. 6 · Pevsner, ch. 2<br><b>Next: Unit 3</b>, Linux and R for genomics.</div>
+    <div class="panel small"><b>Notebook (Colab, Python + shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.5_data_retrieval.ipynb" target="_blank">data_retrieval.ipynb</a><br>Query ENA, total a project, download a run with wget, verify MD5.</div>
+    <div class="panel small"><b>Reading:</b> Buffalo, ch. 6 · Pevsner, ch. 2<br><b>Related topic:</b> Linux and R for genomics.</div>
   </div>
 </section>
 

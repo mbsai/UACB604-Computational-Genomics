@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2.3 Long and Linked Reads</title>
+<title>Long and Linked Reads</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -14,7 +14,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide center">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 2.3</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Long reads and linked reads</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">PacBio · Oxford Nanopore · 10x / TELL-Seq linked reads</p>
@@ -35,7 +35,7 @@
   </svg>
   <div class="cols">
     <div class="small">
-      <p>A read is placed uniquely only if it contains unique sequence (Lecture 1.1: k-mers become unique at \(k \gtrsim \log_4 n\)). A read lying <b>entirely inside</b> a repeat can't be placed.</p>
+      <p>A read is placed uniquely only if it contains unique sequence (<i>Genome as a string</i>: k-mers become unique at \(k \gtrsim \log_4 n\)). A read lying <b>entirely inside</b> a repeat can't be placed.</p>
       <p>Human repeats: <i>Alu</i> ~300 bp (a million copies), full-length LINE-1 ~6 kb, centromeric arrays spanning megabases.</p>
     </div>
     <div class="panel" id="hook-q"></div>
@@ -176,8 +176,8 @@
     <li>Linked reads: barcodes give long-range links; collisions follow the birthday problem.</li>
   </ul>
   <div class="cols" style="margin-top:0.6em">
-    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.3_long_reads.ipynb" target="_blank">2.3_long_reads.ipynb</a><br>Real Nanopore reads, N50, HiFi consensus simulation, barcode collisions.</div>
-    <div class="panel small"><b>Reading:</b> Pevsner, ch. 9 · Brown, <i>Genomes 5</i>, ch. 4<br><b>Next: Lecture 2.4</b>, sequence file formats.</div>
+    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.3_long_reads.ipynb" target="_blank">long_reads.ipynb</a><br>Real Nanopore reads, N50, HiFi consensus simulation, barcode collisions.</div>
+    <div class="panel small"><b>Reading:</b> Pevsner, ch. 9 · Brown, <i>Genomes 5</i>, ch. 4<br><b>Related topic:</b> sequence file formats.</div>
   </div>
 </section>
 

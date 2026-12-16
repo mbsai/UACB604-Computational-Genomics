@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3.5 Bioconductor Packages</title>
+<title>Bioconductor Packages</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -25,7 +25,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 3.5</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Bioconductor: genomes as<br>strings and intervals</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">BiocManager · Biostrings · IRanges / GenomicRanges · rtracklayer · SummarizedExperiment · dplyr</p>
@@ -45,11 +45,11 @@
           <text x="60" y="140" text-anchor="middle" fill="#5b6475">100</text><text x="160" y="140" text-anchor="middle" fill="#5b6475">150</text><text x="260" y="140" text-anchor="middle" fill="#5b6475">200</text><text x="460" y="140" text-anchor="middle" fill="#5b6475">300</text>
         </g>
       </svg>
-      <p>1-based, closed coordinates, as in GFF (Lecture 3.2).</p>
+      <p>1-based, closed coordinates, as in GFF (see <i>Pipes and filters</i>).</p>
     </div>
     <div class="panel" id="warm"></div>
   </div>
-  <aside class="notes">2 min. Shared bases 150, 151, …, 200: that is 200 − 150 + 1 = 51 bases. The off-by-one (50 vs 51) is the 1-based closed convention again (Lecture 1.5). Today's maths is the algebra of such intervals.</aside>
+  <aside class="notes">2 min. Shared bases 150, 151, …, 200: that is 200 − 150 + 1 = 51 bases. The off-by-one (50 vs 51) is the 1-based closed convention again (see <i>Public databases</i>). Today's maths is the algebra of such intervals.</aside>
 </section>
 
 <!-- 3 · Installing -->
@@ -108,14 +108,14 @@
     <div class="small">
       <ul>
         <li>The sequence is stored once, efficiently; <code>subseq</code> takes a <b>view</b> into it, not a copy.</li>
-        <li>The same counts as Lecture 2.4 and 3.2: A 1,291, C 1,157, G 1,254, T 1,684.</li>
-        <li><code>countPattern</code> searches the <b>whole</b> genome, so the CCGG site split across a FASTA line (3.2) is found: <b>5</b>, not 4.</li>
+        <li>The same counts as in the file-formats and shell lectures: A 1,291, C 1,157, G 1,254, T 1,684.</li>
+        <li><code>countPattern</code> searches the <b>whole</b> genome, so the CCGG site split across a FASTA line is found: <b>5</b>, not 4.</li>
         <li>Also: <code>translate()</code>, <code>vmatchPattern()</code> over many reads, <code>readQualityScaledDNAStringSet()</code> for FASTQ.</li>
       </ul>
-      <div class="callout q">CG is rarer than GC (267 vs 347). Observed/expected for CG? (Lecture 1.1)</div>
+      <div class="callout q">CG is rarer than GC (267 vs 347). Observed/expected for CG? (see <i>Genome as a string</i>)</div>
     </div>
   </div>
-  <aside class="notes">4 min. Real output. CpG o/e = 267 / (1157 × 1254 / 5385) ≈ 267 / 269.4 ≈ 0.99: no depletion in this phage. The DNAString object is the "string over the alphabet {A,C,G,T}" from Lecture 1.1, with methods attached.</aside>
+  <aside class="notes">4 min. Real output. CpG o/e = 267 / (1157 × 1254 / 5385) ≈ 267 / 269.4 ≈ 0.99: no depletion in this phage. The DNAString object is the "string over the alphabet {A,C,G,T}" from <i>Genome as a string</i>, with methods attached.</aside>
 </section>
 
 <!-- 5 · Interval maths -->
@@ -164,7 +164,7 @@
   <h2>GRanges: intervals that know their chromosome and strand</h2>
   <div class="cols w60">
     <div class="rcon"><span class="p">&gt;</span> library(rtracklayer)
-<span class="p">&gt;</span> gff &lt;- import("ecoli.gff.gz")          <span class="c"># the 3.2 annotation</span>
+<span class="p">&gt;</span> gff &lt;- import("ecoli.gff.gz")          <span class="c"># the E. coli annotation</span>
 <span class="p">&gt;</span> genes &lt;- gff[gff$type == "gene"]
 <span class="p">&gt;</span> length(genes)
 [1] 4506
@@ -179,7 +179,7 @@ GRanges object with 4 ranges and 1 metadata column:
     <div class="small">
       <p style="margin-top:0">A <b>GRanges</b> = sequence name + interval + strand + any number of metadata columns.</p>
       <ul>
-        <li><code>start()</code>, <code>end()</code>, <code>width()</code>, <code>strand()</code> work on all ranges at once (vectorised, as in 3.4).</li>
+        <li><code>start()</code>, <code>end()</code>, <code>width()</code>, <code>strand()</code> work on all ranges at once (vectorised, as in base R).</li>
         <li><code>promoters(genes, upstream = 100)</code> gives the 100 bp before each gene, <b>respecting strand</b>.</li>
         <li><code>import()</code> reads GFF, BED, GTF, bigWig…; <code>export()</code> writes them.</li>
       </ul>
@@ -208,7 +208,7 @@ GRanges object with 4 ranges and 1 metadata column:
  611155 4017173   13289      11</div>
     <div class="small">
       <table class="tbl"><tr><th>Question</th><th>Answer</th></tr>
-        <tr><td>What fraction of the genome is inside a gene?</td><td><b>86.8 %</b> (Lecture 1.3's "~86 % coding")</td></tr>
+        <tr><td>What fraction of the genome is inside a gene?</td><td><b>86.8 %</b> (the "~86 % coding" from <i>Genome organisation</i>)</td></tr>
         <tr><td>How far apart are neighbouring genes?</td><td>median gap <b>99 bp</b>; longest 6,174 bp</td></tr>
         <tr><td>Do genes overlap?</td><td><b>798</b> pairs: 668 on the same strand, 130 opposite</td></tr>
         <tr><td>How many genes cover each base?</td><td>0: 611,155 bp · 1: 4.0 Mb · 2: 13,289 bp · <b>3: 11 bp</b></td></tr></table>
@@ -231,7 +231,7 @@ GRanges object with 4 ranges and 1 metadata column:
           <text x="140" y="180" text-anchor="middle">gene 1: 4 reads</text><text x="415" y="180" text-anchor="middle">gene 2: 2 reads</text><text x="290" y="205" text-anchor="middle" fill="#5b6475" font-size="12">one read touches nothing; one touches gene 1's edge</text>
         </g>
       </svg>
-      <p><code>countOverlaps(genes, reads)</code> → one number per gene. Do it for every sample and you have the <b>count matrix</b> of Lecture 1.2.</p>
+      <p><code>countOverlaps(genes, reads)</code> → one number per gene. Do it for every sample and you have the <b>count matrix</b> of <i>Omics data types</i>.</p>
     </div>
     <div class="small">
       <p style="margin-top:0"><b>The cost</b> for \(n\) reads and \(m\) genes:</p>
@@ -239,7 +239,7 @@ GRanges object with 4 ranges and 1 metadata column:
         <li>Check every read against every gene: \(n \times m\). For 20 million reads and 60,000 human genes: \(1.2\times10^{12}\) checks.</li>
         <li>Sort the intervals once and search (an <b>interval tree</b> or binary search): about \((n+m)\log m\), roughly \(3\times10^{8}\).</li>
       </ul>
-      <div class="callout">Thousands of times faster: the difference between a coffee break and a month, as with sorting in 3.2.</div>
+      <div class="callout">Thousands of times faster: the difference between a coffee break and a month, as with sorting in the shell.</div>
     </div>
   </div>
   <aside class="notes">3 min. log2(60,000) ≈ 16, so (2×10^7 + 6×10^4) × 16 ≈ 3.2×10^8. Real counting tools (featureCounts, HTSeq, summarizeOverlaps) also decide what to do with reads that touch two genes. Primer §47.</aside>
@@ -249,7 +249,7 @@ GRanges object with 4 ranges and 1 metadata column:
 <section>
   <h2>SummarizedExperiment: counts + gene info + sample info</h2>
   <div class="cols">
-    <div class="rcon"><span class="p">&gt;</span> library(airway); data(airway)   <span class="c"># PRJNA229998 (Lecture 2.5)</span>
+    <div class="rcon"><span class="p">&gt;</span> library(airway); data(airway)   <span class="c"># PRJNA229998 (see <i>Finding and downloading data</i>)</span>
 <span class="p">&gt;</span> airway
 class: RangedSummarizedExperiment
 dim: 63677 8
@@ -271,7 +271,7 @@ ENSG00000000005          0          0          0</div>
         <tr><td></td><td style="background:#fff4d6"><b>colData</b>: one row per sample (cell line, treatment)</td></tr>
         <tr><td style="background:#e3f6ea;width:35%"><b>rowRanges</b>: one GRanges per gene</td><td style="background:#e3dcff;height:4em"><b>assay</b>: counts matrix<br>63,677 genes × 8 samples</td></tr>
       </table>
-      <p>The same study whose first read you decoded in Lecture 2.2. SRR1039508 has <b>20.6 million</b> reads assigned to genes (of 22.9 million pairs).</p>
+      <p>The same study whose first read you decoded in <i>Illumina short reads</i>. SRR1039508 has <b>20.6 million</b> reads assigned to genes (of 22.9 million pairs).</p>
       <p>Subsetting keeps the three parts in step: <code>airway[, airway$dex == "trt"]</code> drops samples from the matrix <b>and</b> the sample table together.</p>
     </div>
   </div>
@@ -298,7 +298,7 @@ ENSG00000000005          0          0          0</div>
 4 rRNA              22       1542
 5 other              1        363</div>
     <div class="small">
-      <table class="tbl"><tr><th>Verb</th><th>Does</th><th>Shell cousin (3.2)</th></tr>
+      <table class="tbl"><tr><th>Verb</th><th>Does</th><th>Shell cousin</th></tr>
         <tr><td class="mono">filter</td><td>keep rows</td><td class="mono">grep, awk '$3=="gene"'</td></tr>
         <tr><td class="mono">select</td><td>keep columns</td><td class="mono">cut</td></tr>
         <tr><td class="mono">mutate</td><td>add a column</td><td class="mono">awk '{print $5-$4+1}'</td></tr>
@@ -307,7 +307,7 @@ ENSG00000000005          0          0          0</div>
       <p><code>x |&gt; f()</code> means <code>f(x)</code>: the same function composition as the shell pipe.</p>
     </div>
   </div>
-  <aside class="notes">3 min. Real output on the E. coli annotation. The ideas of 3.2 (pipes, counting) carry over directly; R for Data Science ch. 3 covers these verbs.</aside>
+  <aside class="notes">3 min. Real output on the E. coli annotation. The shell ideas (pipes, counting) carry over directly; R for Data Science ch. 3 covers these verbs.</aside>
 </section>
 
 <!-- 13 · Which package -->
@@ -330,16 +330,16 @@ ENSG00000000005          0          0          0</div>
 <section>
   <h2>Unit 3 in one slide</h2>
   <table class="tbl" style="font-size:0.52em">
-    <tr><th>Lecture</th><th>Practice</th><th>Maths</th></tr>
-    <tr><td>3.1</td><td>shell, paths, files, wildcards</td><td>rooted trees (\(n-1\) edges), patterns as sets</td></tr>
-    <tr><td>3.2</td><td>grep, cut, sort, uniq, awk, pipes</td><td>function composition, frequency tables, \(n\log n\) sorting</td></tr>
-    <tr><td>3.3</td><td>processes, permissions, scripts, installing</td><td>octal bits, Boolean logic, Amdahl's law, DAGs</td></tr>
-    <tr><td>3.4</td><td>R vectors, indexing, data frames, ggplot2</td><td>element-wise operations, indicator functions, mean vs median</td></tr>
-    <tr><td>3.5</td><td>Biostrings, GenomicRanges, SummarizedExperiment, dplyr</td><td>interval algebra, coverage as a step function, query cost</td></tr>
+    <tr><th>Practice</th><th>Maths</th></tr>
+    <tr><td>shell, paths, files, wildcards</td><td>rooted trees (\(n-1\) edges), patterns as sets</td></tr>
+    <tr><td>grep, cut, sort, uniq, awk, pipes</td><td>function composition, frequency tables, \(n\log n\) sorting</td></tr>
+    <tr><td>processes, permissions, scripts, installing</td><td>octal bits, Boolean logic, Amdahl's law, DAGs</td></tr>
+    <tr><td>R vectors, indexing, data frames, ggplot2</td><td>element-wise operations, indicator functions, mean vs median</td></tr>
+    <tr><td>Biostrings, GenomicRanges, SummarizedExperiment, dplyr</td><td>interval algebra, coverage as a step function, query cost</td></tr>
   </table>
   <div class="cols small">
-    <div class="panel"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.5_bioconductor.ipynb" target="_blank">3.5_bioconductor.ipynb</a><br>Biostrings on φX174, GenomicRanges on the E. coli genome, the airway SummarizedExperiment.</div>
-    <div class="panel"><b>Reading:</b> Akalin, <i>Computational Genomics with R</i>, ch. 6 (genomic intervals) · Bioconductor vignettes for Biostrings and GenomicRanges.<br><b>Next:</b> Unit 4, EMBOSS, HPC and the wet lab.</div>
+    <div class="panel"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.5_bioconductor.ipynb" target="_blank">bioconductor.ipynb</a><br>Biostrings on φX174, GenomicRanges on the E. coli genome, the airway SummarizedExperiment.</div>
+    <div class="panel"><b>Reading:</b> Akalin, <i>Computational Genomics with R</i>, ch. 6 (genomic intervals) · Bioconductor vignettes for Biostrings and GenomicRanges.<br><b>Related topic:</b> EMBOSS, HPC and the wet lab.</div>
   </div>
 </section>
 

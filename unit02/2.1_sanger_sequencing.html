@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2.1 Sanger Sequencing</title>
+<title>Sanger Sequencing</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -21,7 +21,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide center">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 2.1</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Sanger sequencing:<br>reading DNA one stop at a time</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">Unit 2 · sequencing technologies, file formats and getting the data</p>
@@ -43,7 +43,7 @@
   <p class="tiny"><span style="color:var(--accent)">■</span> first generation &nbsp; <span style="color:var(--C)">■</span> second (short-read) &nbsp; <span style="color:var(--A)">■</span> third (long-read, single-molecule)</p>
   <div class="cols" style="margin-top:0.3em">
     <div class="panel" id="hook-q"></div>
-    <div class="panel small"><b>Unit 2 roadmap</b><br>2.1 Sanger · 2.2 Illumina · 2.3 long &amp; linked reads · 2.4 file formats · 2.5 finding and downloading data</div>
+    <div class="panel small"><b>Unit 2 roadmap</b><br>Sanger · Illumina · long &amp; linked reads · file formats · finding and downloading data</div>
   </div>
   <aside class="notes">3 min. Fun fact: φX174 is still spiked into every Illumina run as a control, and its virus kingdom is now officially called Sangervirae.</aside>
 </section>
@@ -98,7 +98,7 @@
     <div class="small">
       <p>Each added nucleotide is a terminator with probability \(q\). A fragment stops at length \(L\) if \(L-1\) normal bases are followed by one terminator:</p>
       $$P(L) = (1-q)^{L-1}\,q$$
-      <p>This is the <b>geometric</b> distribution, the same maths as stop-codon runs in Lecture 1.1. Mean length \(= 1/q\).</p>
+      <p>This is the <b>geometric</b> distribution, the same maths as stop-codon runs in <i>Genome as a string</i>. Mean length \(= 1/q\).</p>
       <div class="panel" id="opt-q"></div>
     </div>
   </div>
@@ -145,7 +145,7 @@
       <div id="ph-q" style="margin-top:0.4em"></div>
     </div>
   </div>
-  <aside class="notes">5 min. Same log idea as decibels or the Richter scale. Expected errors in a read = sum of p over its bases (Lecture 1.1 expected value).</aside>
+  <aside class="notes">5 min. Same log idea as decibels or the Richter scale. Expected errors in a read = sum of p over its bases (<i>Genome as a string</i> expected value).</aside>
 </section>
 
 <!-- 7 · Why ~1000 bp -->
@@ -213,8 +213,8 @@
     <li>Fading signal and blurring peaks limit reads to ~1,000 bases.</li>
   </ul>
   <div class="cols" style="margin-top:0.6em">
-    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.1_sanger_simulation.ipynb" target="_blank">2.1_sanger_simulation.ipynb</a><br>Simulate chain termination on φX174, draw electropherograms, use Phred scores, and find the best ddNTP ratio by calculus.</div>
-    <div class="panel small"><b>Reading:</b> Brown, <i>Genomes 5</i>, ch. 4 · Pevsner, ch. 9<br><b>Next: Lecture 2.2</b>, Illumina short reads.</div>
+    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.1_sanger_simulation.ipynb" target="_blank">sanger_simulation.ipynb</a><br>Simulate chain termination on φX174, draw electropherograms, use Phred scores, and find the best ddNTP ratio by calculus.</div>
+    <div class="panel small"><b>Reading:</b> Brown, <i>Genomes 5</i>, ch. 4 · Pevsner, ch. 9<br><b>Related topic:</b> Illumina short reads.</div>
   </div>
 </section>
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>1.5 Public Databases</title>
+<title>Public Databases</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -29,7 +29,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide center">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 1.5</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Public databases:<br>where the data lives</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">NCBI · EBI · Ensembl · UCSC · UniProt/Expasy · KEGG, and the maths of identifiers and coordinates.</p>
@@ -61,7 +61,7 @@
     <tr><td><b>KEGG</b></td><td>Kyoto University</td><td>Pathways and metabolism as networks</td><td class="mono">hsa04115</td></tr>
   </table>
   <div class="callout small fragment"><b>Primary vs curated:</b> GenBank stores what submitters sent, duplicates and all. RefSeq, Ensembl and Swiss-Prot are <b>curated</b>: one reviewed record per gene or protein. Use curated records as references.</div>
-  <aside class="notes">4 min. U00096 is the GenBank (submitted) record of the E. coli K-12 genome from Lecture 1.1; NC_000913 is its curated RefSeq copy.</aside>
+  <aside class="notes">4 min. U00096 is the GenBank (submitted) record of the E. coli K-12 genome from <i>Genome as a string</i>; NC_000913 is its curated RefSeq copy.</aside>
 </section>
 
 <!-- 4 · Accession game -->
@@ -220,7 +220,7 @@
     </div>
     <div class="panel small" style="font-size:0.6em">
       <h3 style="margin:0">Expasy / UniProt</h3>
-      <p style="margin:0.2em 0">ProtParam computes a protein's mass from its sequence, the same idea as the peptide calculator in Lecture 1.2, using <b>average</b> residue masses. p53 (UniProt <span class="mono">P04637</span>): 393 amino acids, <b>43,653 Da</b>.</p>
+      <p style="margin:0.2em 0">ProtParam computes a protein's mass from its sequence, the same idea as the peptide calculator in <i>Omics data types</i>, using <b>average</b> residue masses. p53 (UniProt <span class="mono">P04637</span>): 393 amino acids, <b>43,653 Da</b>.</p>
       <svg viewBox="0 0 560 190" width="100%" aria-label="Protein mass as a sum of residue masses">
         <g font-family="Helvetica, Arial, sans-serif" text-anchor="middle">
           <line x1="40" y1="60" x2="420" y2="60" stroke="#9aa3b2" stroke-width="3"/>
@@ -243,7 +243,7 @@
           <text x="280" y="170" font-size="16" font-weight="700" fill="#6b4fd8">= 43,653.18 Da</text>
         </g>
       </svg>
-      <p style="margin:0.1em 0 0.15em"><b>Stored as</b> a UniProt flat-file record: two-letter line codes, like EMBL (Lecture 2.4).</p>
+      <p style="margin:0.1em 0 0.15em"><b>Stored as</b> a UniProt flat-file record: two-letter line codes, like EMBL (see <i>File formats</i>).</p>
       <pre class="file" style="font-size:0.82em;margin:0"><span class="k">ID</span>   P53_HUMAN      Reviewed;      393 AA.
 <span class="k">AC</span>   P04637; Q15086; Q15087; …
 <span class="k">GN</span>   Name=TP53; Synonyms=P53;
@@ -297,16 +297,16 @@
 <section>
   <h2>Unit 1 in one slide</h2>
   <table class="tbl" style="font-size:0.58em">
-    <tr><th>Lecture</th><th>Biology</th><th>Maths</th></tr>
-    <tr><td>1.1</td><td>A genome is a string</td><td>Entropy, expected k-mer counts, geometric ORF lengths</td></tr>
-    <tr><td>1.2</td><td>Omics as data types</td><td>Count matrices, negative binomial, binomial intervals, compositional data</td></tr>
-    <tr><td>1.3</td><td>Genome organisation</td><td>Null models and z-scores, mod 3, log-normal lengths</td></tr>
-    <tr><td>1.4</td><td>Genome maps</td><td>Poisson process → Haldane map function</td></tr>
-    <tr><td>1.5</td><td>Public databases</td><td>Identifiers, relations vs functions, interval conventions</td></tr>
+    <tr><th>Biology</th><th>Maths</th></tr>
+    <tr><td>A genome is a string</td><td>Entropy, expected k-mer counts, geometric ORF lengths</td></tr>
+    <tr><td>Omics as data types</td><td>Count matrices, negative binomial, binomial intervals, compositional data</td></tr>
+    <tr><td>Genome organisation</td><td>Null models and z-scores, mod 3, log-normal lengths</td></tr>
+    <tr><td>Genome maps</td><td>Poisson process → Haldane map function</td></tr>
+    <tr><td>Public databases</td><td>Identifiers, relations vs functions, interval conventions</td></tr>
   </table>
   <div class="cols" style="margin-top:0.5em">
-    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit01/notebooks/1.5_database_apis.ipynb" target="_blank">1.5_database_apis.ipynb</a><br>Query NCBI, Ensembl, UniProt and KEGG from code; build an ID-mapping table.</div>
-    <div class="panel small"><b>Reading:</b> Pevsner, ch. 2 · Buffalo, ch. 9<br><b>Next: Unit 2</b>, sequencing technologies and file formats.</div>
+    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit01/notebooks/1.5_database_apis.ipynb" target="_blank">database_apis.ipynb</a><br>Query NCBI, Ensembl, UniProt and KEGG from code; build an ID-mapping table.</div>
+    <div class="panel small"><b>Reading:</b> Pevsner, ch. 2 · Buffalo, ch. 9<br><b>Related topic:</b> <a href="../unit02/2.4_file_formats.html">file formats in genomics</a>, the files these databases and the variant-calling pipeline give you.</div>
   </div>
 </section>
 
@@ -344,7 +344,7 @@ CG.siteTour(document.getElementById('tour-kegg'), [
 ], { compact: true });
 CG.siteTour(document.getElementById('tour-mass'), [
   { label: 'UniProt sequence', img: '../assets/img/screens/uniprot_seq.jpg', url: 'https://www.uniprot.org/uniprotkb/P04637/entry#sequences', date: '26 Nov 2026',
-    legend: ['Length <b>393</b> amino acids', 'Mass <b>43,653 Da</b>: sum of average residue masses + one water', 'An MD5 checksum of the sequence (Lecture 2.5)'] },
+    legend: ['Length <b>393</b> amino acids', 'Mass <b>43,653 Da</b>: sum of average residue masses + one water', 'An MD5 checksum of the sequence (see <i>Finding and downloading data</i>)'] },
   { label: 'Expasy ProtParam', img: '../assets/img/screens/protparam.jpg', url: 'https://web.expasy.org/protparam/', date: '26 Nov 2026',
     legend: ['ProtParam run on the same entry, P04637', '393 amino acids', 'Molecular weight <b>43653.18</b>: you reproduce this number in the notebook'] }
 ], { compact: true });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2.4 Sequence File Formats</title>
+<title>File Formats in Genomics</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -12,37 +12,146 @@
   .ascii { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; font-size: 0.62em; }
   .ascii div { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-align: center; padding: 2px 0; }
   .ascii b { display: block; font-family: var(--r-code-font); font-size: 1.4em; }
+  /* numbered file viewer: lines on the left match the notes by number */
+  .fv pre.file { white-space: pre; }
+  .fv [data-n] { cursor: pointer; border-radius: 4px; }
+  .fv [data-n].on { background: #4a3f86; }
+  .fv .num { display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.45em; border-radius: 50%; background: #d63384; color: #fff; font: 700 0.85em/1 var(--r-main-font); margin-right: 0.5em; }
+  .fv .leg { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em 1em; font-size: 0.62em; line-height: 1.35; margin-top: 0.4em; }
+  .fv .leg > div { display: flex; gap: 0.2em; border: 2px solid transparent; border-radius: 8px; padding: 0.15em 0.35em; cursor: pointer; }
+  .fv .leg > div.on { border-color: var(--accent); background: #f6f3ff; }
+  .fv .leg .num { flex: 0 0 auto; }
+  .flow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 26px; }
+  .flow button { position: relative; font-family: var(--r-main-font); border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 4px; cursor: pointer; color: var(--ink); text-align: center; }
+  .flow button b { display: block; font-size: 21px; } .flow button span { font-size: 14px; color: var(--muted); }
+  .flow button:not(:last-child)::after { content: '→'; position: absolute; right: -25px; top: 50%; transform: translateY(-50%); color: var(--accent); font-size: 22px; font-weight: 700; }
+  .flow button.on, .side button.on { border-color: var(--accent); background: #efeaff; }
+  .side { display: flex; gap: 14px; align-items: center; font-size: 17px; }
+  .side button { font: 600 16px var(--r-main-font); border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 14px; cursor: pointer; color: var(--ink); }
+  .fdet { display: grid; grid-template-columns: 7.5em 1fr; gap: 0.3em 0.8em; font-size: 0.66em; line-height: 1.35; }
+  .fdet > b { color: var(--accent); }
+  .fdet pre.file { font-size: 0.8em; margin: 0; }
+  .bits { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; }
+  .bits button { text-align: left; font-size: 0.82em !important; padding: 0.2em 0.6em !important; margin: 0 !important; }
+  .tbl code, .fdet code { white-space: nowrap; }
 </style>
 </head>
 <body>
 <div class="reveal"><div class="slides">
 
-<!-- 1 · Title -->
+<!-- Title -->
 <section class="title-slide center">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 2.4</div>
-  <h1>Sequence file formats</h1>
+  <div class="course">UACB-604 · Computational Genomics</div>
+  <h1>File formats in genomics:<br>from raw reads to variants</h1>
   <div class="dna-strip" id="title-dna"></div>
-  <p class="muted small">FASTA · GenBank · EMBL · XML · FASTQ · fast5 / POD5</p>
-  <aside class="notes">45 min. All examples are real records of phage φX174 (NC_001422 / J02482) and real reads. Maths: encoding (ASCII), file-size arithmetic.</aside>
+  <p class="muted small">BCL · POD5 · FASTQ · FASTA · SAM / BAM / CRAM · VCF · BED · GFF / GTF · GenBank · EMBL · XML</p>
+  <aside class="notes">Two sessions of about 45 min. Session 1: the pipeline map to the end of BAM/CRAM (slides 2-11). Session 2: VCF to the wrap-up (slides 12-24). The running example is one real person, NA12878, sequenced at the New York Genome Center (run ERR3239334, public data), and one base of TP53, chr17:7,676,154. φX174 is used where a whole file has to fit on a slide.</aside>
 </section>
 
-<!-- 2 · Hook -->
+<!-- The pipeline map -->
 <section>
-  <h2>One genome, five files</h2>
+  <h2>Every step of the pipeline writes a new file</h2>
+  <div class="flow" id="flow"></div>
+  <div class="side"><span class="muted">Needed along the way:</span><span id="side"></span></div>
+  <div class="panel"><div class="fdet" id="fdet"></div></div>
+  <aside class="notes">5 min. The whole-genome variant-calling pipeline as a chain of files. Click each box from left to right; the panel shows what goes in, which tool writes it, and how the file begins. Sizes are the real ones for NA12878 (ENA run ERR3239334; GIAB v4.2.1 for the VCF). The tools are the common ones, not the only ones: this project used bwa 0.7.15, Picard MarkDuplicates 2.4.1 and GATK 3.5. GATK best practice also recalibrates base qualities between BAM and gVCF.</aside>
+</section>
+
+<!-- fast5 / POD5 / BAM -->
+<section>
+  <h2>Raw files: what the machine writes</h2>
   <div class="cols">
     <div>
-      <p class="small">The 5,386-base genome of φX174 downloaded in four formats:</p>
-      <svg id="size-chart" viewBox="0 0 560 230" width="100%"></svg>
+      <svg viewBox="0 0 520 300" width="100%">
+        <g font-family="JetBrains Mono, monospace" font-size="15">
+          <rect x="10" y="10" width="220" height="34" rx="8" fill="#e3dcff"/><text x="22" y="32">reads.fast5  (HDF5)</text>
+          <line x1="40" y1="44" x2="40" y2="270" stroke="#9aa3b2" stroke-width="2"/>
+          <line x1="40" y1="75" x2="70" y2="75" stroke="#9aa3b2" stroke-width="2"/><rect x="70" y="58" width="200" height="32" rx="8" fill="#f4f6fa" stroke="#dde2ea"/><text x="82" y="79">read_0001/</text>
+          <line x1="100" y1="90" x2="100" y2="240" stroke="#9aa3b2" stroke-width="2"/>
+          <line x1="100" y1="120" x2="130" y2="120" stroke="#9aa3b2" stroke-width="2"/><text x="136" y="125">Raw/Signal  <tspan fill="#5b6475">[current values]</tspan></text>
+          <line x1="100" y1="160" x2="130" y2="160" stroke="#9aa3b2" stroke-width="2"/><text x="136" y="165">channel_id  <tspan fill="#5b6475">[pore, sampling rate]</tspan></text>
+          <line x1="100" y1="200" x2="130" y2="200" stroke="#9aa3b2" stroke-width="2"/><text x="136" y="205">Analyses/…/Fastq</text>
+          <line x1="40" y1="270" x2="70" y2="270" stroke="#9aa3b2" stroke-width="2"/><text x="76" y="275">read_0002/ …</text>
+        </g>
+      </svg>
     </div>
-    <div>
-      <div class="panel" id="hook-q"></div>
-      <p class="small">A format is a <b>contract</b>: the order and meaning of every line, so a program written by someone else can read your file.</p>
+    <div class="small">
+      <ul>
+        <li><b>BCL</b> (Illumina): base calls and qualities, stored cycle by cycle for every tile. The program BCL Convert sorts them by sample and writes <b>FASTQ</b>.</li>
+        <li><b>fast5</b> (Nanopore, older): the raw current, or “squiggle”, built on <b>HDF5</b>, a container for big numeric data organised like folders.</li>
+        <li><b>POD5</b> (Nanopore, current): the same signal, faster to read. Basecalling turns it into FASTQ or BAM.</li>
+        <li><b>Unaligned BAM</b> (PacBio HiFi): reads straight from the instrument in BAM form.</li>
+        <li><b>Headers:</b> these files are binary, so you cannot read them by eye. Programs check the first bytes, the “magic number”: HDF5 files begin with <code>\x89HDF</code>.</li>
+      </ul>
     </div>
   </div>
-  <aside class="notes">3 min. Sizes measured in the 2.4 notebook: FASTA 5.5 kB, GenBank 26.2, EMBL 26.2, XML 71.3. The 2-bit minimum would be 1.3 kB.</aside>
+  <aside class="notes">3 min. The picture shows the folders inside a fast5 file. Most users never see BCL files: the sequencing centre sends FASTQ. Students won't open fast5 by hand; they should know raw signal is kept so it can be re-basecalled with better models later.</aside>
 </section>
 
-<!-- 3 · FASTA -->
+<!-- FASTQ + ASCII -->
+<section>
+  <h2>FASTQ: four lines per read, no file header</h2>
+  <div class="cols w60">
+    <pre class="file" style="margin:0"><span class="k">@SRR41113426.1 M01380:141:000000000-C9GH3:1:1102:24051:2228/1</span>
+GGAGTTTAATCATGTTTCAGGGGTTTATTTCTCGCCATAATTC…
+<span class="k">+</span>
+GGGFGGGGGGGGGGGAFGGGGGGFDGGGGGGGGGGGDFFGGGG…</pre>
+    <ol class="small" style="margin:0">
+      <li><code>@</code> + read name (instrument, run, flow cell, lane, tile, x, y, mate)</li>
+      <li>the sequence</li>
+      <li><code>+</code> separator</li>
+      <li>one quality character per base</li>
+    </ol>
+  </div>
+  <div class="cols">
+    <div class="small">
+      <p>Quality characters encode Phred scores as <b>ASCII code − 33</b> (“Phred+33”, standard since ~2011; some old Illumina files used +64).</p>
+      <div class="ascii" id="ascii"></div>
+    </div>
+    <div class="small">
+      <p><b>Why add 33?</b> ASCII codes 0–32 are invisible control characters and the space. Code 33 (<code>!</code>) is the first printable one, so Q0 → <code>!</code>.</p>
+      <p>Real φX174 MiSeq read above: <code>G</code> = 71 − 33 = <b>Q38</b>.</p>
+    </div>
+  </div>
+  <aside class="notes">4 min. Watch out: '@' can also appear as a quality character, so never parse FASTQ by searching for lines that start with '@'. Count lines in fours.</aside>
+</section>
+
+<!-- Decode game -->
+<section data-results="board">
+  <h2>What Phred score is this character?</h2>
+  <div id="decode-game" class="panel" style="max-width:900px;margin:0 auto"></div>
+  <p class="small" style="text-align:center">Use the ASCII table on the previous slide, or remember: <code>5</code>=53, <code>?</code>=63, <code>I</code>=73.</p>
+  <aside class="notes">4 min. Six characters; each first answer counts.</aside>
+</section>
+
+<!-- Size arithmetic -->
+<section>
+  <h2>How big is a FASTQ file?</h2>
+  <div class="cols">
+    <div class="widget">
+      <div class="slider-row"><span>genome size</span><input type="range" id="fs-g" min="6" max="10" step="0.05" value="9.49"><b id="fs-g-v"></b></div>
+      <div class="slider-row"><span>coverage</span><input type="range" id="fs-c" min="1" max="100" value="30"><b id="fs-c-v"></b></div>
+      <div class="slider-row"><span>read length</span><input type="range" id="fs-l" min="50" max="300" step="10" value="150"><b id="fs-l-v"></b></div>
+      <div class="stat-row">
+        <div class="stat"><b id="fs-n"></b><span>reads</span></div>
+        <div class="stat"><b id="fs-raw"></b><span>FASTQ, uncompressed</span></div>
+        <div class="stat"><b id="fs-gz"></b><span>gzip (÷ ~4)</span></div>
+      </div>
+    </div>
+    <div class="small">
+      <p>Bytes per read ≈ header (~60) + sequence (L) + “+” line (1) + quality (L) + 4 line breaks.</p>
+      $$\text{reads} = \frac{\text{coverage} \times G}{L}$$
+      <p>Human, 30×, 150 bp: 620 million reads × ~365 bytes ≈ <b>226 GB</b> uncompressed.</p>
+      <div class="panel"><b>Check with a real genome.</b> NA12878: 758 million reads of 150 bases took <b>27.4 GB</b> as <code>.fastq.gz</code>, nearer ÷10 than ÷4. One reason: its quality line uses only a few different letters.<pre class="file" style="font-size:0.72em;margin:0.4em 0 0">@ERR3239334.1 A00217:77:HFJWFDSXX:1:1135:17183:32377/1
+TAGGGTTAGGGTTAGGGTTAGGGTTGGGTTAGGGTTAGGGTTAGGG…
++
+??????????????????????????????????????????????…</pre></div>
+    </div>
+  </div>
+  <aside class="notes">4 min. Ask: what fraction of a FASTQ file is quality? About half, so quality binning (e.g. NovaSeq's few quality levels) saves a lot of space. The real read shown is the first in the file: TTAGGG repeats, the human telomere! 758,135,204 reads × ~365 bytes ≈ 277 GB of text; 13.02 + 14.36 = 27.4 GB on disk.</aside>
+</section>
+
+<!-- FASTA -->
 <section>
   <h2>FASTA: a name and a sequence</h2>
   <pre class="file"><span class="k">&gt;NC_001422.1 Escherichia phage phiX174, complete genome</span>
@@ -58,12 +167,217 @@ GATAAAGCAGGAATTACTACTGCTTGTTTACGAATTAAATCGAAGTGGACTGCTGGCGGAAAATGAGAAA
         <li>Used for DNA, RNA and protein; no annotation, no quality</li>
       </ul>
     </div>
-    <div class="panel"><b>Your genome as a string (1.1)</b> in its simplest file form. Nearly every tool accepts FASTA. Common extensions: <code>.fa</code>, <code>.fasta</code>, <code>.fna</code> (nucleotide), <code>.faa</code> (protein).</div>
+    <div class="panel"><b>Your genome as a string</b> in its simplest file form. Nearly every tool accepts FASTA. Common extensions: <code>.fa</code>, <code>.fasta</code>, <code>.fna</code> (nucleotide), <code>.faa</code> (protein).</div>
   </div>
   <aside class="notes">3 min.</aside>
 </section>
 
-<!-- 4 · GenBank -->
+<!-- Reference index -->
+<section>
+  <h2>The reference genome needs an index</h2>
+  <div class="cols w60">
+    <div>
+      <p class="small"><b>The reference</b> (<code>GRCh38.fa</code>, about 3 GB): each chromosome has its own header line.</p>
+      <pre class="file"><span class="k">&gt;chr1  AC:CM000663.2  gi:568336023  LN:248956422  rl:Chromosome  M5:6aef…  AS:GRCh38</span>
+NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN</pre>
+      <p class="small"><b>Its index</b> (<code>GRCh38.fa.fai</code>): five columns, no header.</p>
+      <pre class="file"><span class="m">name   length     offset      bases/line  bytes/line</span>
+chr1   248956422  112         70          71
+chr17  83257441   <span class="k">2526365093</span>  70          71</pre>
+      <p class="small"><b>Its dictionary</b> (<code>GRCh38.dict</code>): written as a SAM header.</p>
+      <pre class="file"><span class="k">@SQ</span>  SN:chr1  LN:248956422  AS:GRCh38  M5:6aef897c3d6ff0c78aff06ac189178dd</pre>
+    </div>
+    <div class="small">
+      <p><b>Find one base without reading 3 GB.</b> For 1-based position \(p\), with \(q = p - 1\):</p>
+      $$\text{byte} = \text{offset} + 71\left\lfloor \tfrac{q}{70} \right\rfloor + (q \bmod 70)$$
+      <p>chr17:7,676,154 → \(q = 7{,}676{,}153 = 70 \times 109{,}659 + 23\)</p>
+      <p>byte = 2,526,365,093 + 7,785,789 + 23 = <b>2,534,150,905</b>. That byte of the real file is <b>G</b>.</p>
+      <div class="callout q">Names must match exactly. UCSC writes <code>chr17</code>, Ensembl <code>17</code>, NCBI <code>NC_000017.11</code>. To a program these are three different chromosomes.</div>
+    </div>
+  </div>
+  <aside class="notes">5 min. Why 71: 70 bases plus one newline character. This is the same quotient-and-remainder idea as page number and line number. The byte was fetched from the real 1000 Genomes reference file with a range request. bwa also needs its own index files (.amb .ann .bwt .pac .sa), and GATK needs both .fai and .dict. First 10,000 bases of chr1 are N: the telomere is not resolved in GRCh38.</aside>
+</section>
+
+<!-- SAM header -->
+<section>
+  <h2>SAM header: the history of the file</h2>
+  <div class="fv" id="fv-sam">
+    <pre class="file"><span data-n="1"><span class="k">@HD</span>  VN:1.5  SO:coordinate</span>
+<span data-n="2"><span class="k">@SQ</span>  SN:chr1   LN:248956422  M5:6aef897c3d6ff0c78aff06ac189178dd</span>
+<span data-n="2"><span class="k">@SQ</span>  SN:chr17  LN:83257441   M5:f9a0fb01553adb183568e3eb9d8626db   <span class="m">… 3,366 @SQ lines in all</span></span>
+<span data-n="3"><span class="k">@RG</span>  ID:NA12878_TTGCCTAG-ACCACTTA_HCLHLDSXX_L004  PL:illumina  LB:NA12878  <span class="c">SM:NA12878</span>  PU:HCLHLDSXX.4.TTGCCTAG   <span class="m">… 12 @RG lines</span></span>
+<span data-n="4"><span class="k">@PG</span>  ID:bwa  PN:bwa  VN:0.7.15-r1140  CL:bwa mem -Y -K 100000000 -t 16 … GRCh38_full_analysis_set_plus_decoy_hla.fa …</span>
+<span data-n="4"><span class="k">@PG</span>  ID:MarkDuplicates  VN:2.4.1  CL:picard.sam.markduplicates.MarkDuplicates …</span>
+<span data-n="4"><span class="k">@PG</span>  ID:GATK PrintReads  VN:3.5  CL:…</span></pre>
+    <div class="leg">
+      <div data-n="1"><span><b>@HD, the file.</b> VN = format version, SO = sort order. If present, it must be the first line. Most tools need <code>SO:coordinate</code>.</span></div>
+      <div data-n="2"><span><b>@SQ, one line per reference sequence.</b> SN = name, LN = length, M5 = checksum. This tells you which genome was used.</span></div>
+      <div data-n="3"><span><b>@RG, read group:</b> one lane of one library. <b>SM is the sample name</b>, and the variant caller copies it into the VCF.</span></div>
+      <div data-n="4"><span><b>@PG, programs.</b> Every tool, its version and its command line, so anyone can repeat the analysis.</span></div>
+    </div>
+  </div>
+  <p class="small">See it yourself: <code>samtools view -H sample.bam</code>. Each line is <code>@</code> + two letters, then tab-separated <code>TAG:value</code> pairs.</p>
+  <aside class="notes">6 min. This is the real header of NA12878.final.cram, with long paths cut. 12 read groups = 3 flow cells x 4 lanes. Ask: which genome build is it? (chr1 length 248,956,422 = GRCh38; in GRCh37 it is 249,250,621.) Ask: which aligner? Missing @RG lines are the most common reason GATK refuses a BAM file. The header lines in a real file are in a slightly different order; @HD is optional in the specification.</aside>
+</section>
+
+<!-- SAM record -->
+<section>
+  <h2>SAM record: one read, eleven columns</h2>
+  <table class="tbl" style="font-size:0.47em">
+    <tr><th>1 QNAME</th><th>2 FLAG</th><th>3 RNAME</th><th>4 POS</th><th>5 MAPQ</th><th>6 CIGAR</th><th>7 RNEXT</th><th>8 PNEXT</th><th>9 TLEN</th><th>10 SEQ</th><th>11 QUAL</th><th>tags</th></tr>
+    <tr class="mono"><td>A00296:43:…:34460</td><td>99</td><td>chr17</td><td>7676112</td><td>60</td><td>150M</td><td>=</td><td>7676382</td><td>420</td><td>GCAGGGG…</td><td>???????…</td><td>MD:Z:42G107 NM:i:1 …</td></tr>
+    <tr><td>read name</td><td>12 yes/no answers</td><td>chromosome</td><td>first base, 1-based</td><td>mapping quality</td><td>150 aligned bases</td><td>mate: same chr.</td><td>mate position</td><td>fragment length</td><td>the read</td><td>Phred+33</td><td>42 match, then ref. G differs, 107 match</td></tr>
+  </table>
+  <div class="cols w60">
+    <div class="widget panel">
+      <p style="margin:0 0 0.3em"><b>FLAG decoder:</b> FLAG is a sum of powers of 2. Try
+        <button data-f="99">99</button><button data-f="147">147</button><button data-f="1171">1171</button><button data-f="4">4</button> or click the bits.</p>
+      <div class="bits" id="bits"></div>
+      <p style="margin:0.4em 0 0">FLAG = <b id="flag-v" style="font-size:1.3em"></b> = <span class="mono" id="flag-s"></span></p>
+    </div>
+    <div class="small">
+      <p><b>Where is the difference?</b> The read starts at 7,676,112 and 42 bases match, so the next base is</p>
+      <p style="text-align:center">7,676,112 + 42 = <b>chr17:7,676,154</b></p>
+      <p>The reference has <b class="nt-G">G</b>; this read has <b class="nt-C">C</b>.</p>
+      <div class="callout"><b>MAPQ</b> is Phred-scaled like base quality, but it asks another question: what is the chance that the read is in the <i>wrong place</i>? 60 is the highest value bwa gives.</div>
+      <p><b>CIGAR letters:</b> M aligned (match <i>or</i> mismatch), I insertion, D deletion, S soft-clipped.</p>
+    </div>
+  </div>
+  <aside class="notes">7 min. A real NA12878 read. 99 = 1 + 2 + 32 + 64: paired, properly paired, mate on reverse strand, first in pair. Its mate has 147 = 1 + 2 + 16 + 128. 1171 = 147 + 1024 is a real duplicate at this position. Binary representation is unique, so every FLAG has exactly one decoding. Students often think M means match: 150M here contains one mismatch; the NM and MD tags reveal it.</aside>
+</section>
+
+<!-- Text, binary, index -->
+<section>
+  <h2>Text for people, binary for programs</h2>
+  <table class="tbl" style="font-size:0.56em">
+    <tr><th>Text form</th><th>Compressed / binary form</th><th>Index</th><th>See the header</th><th>First rows</th></tr>
+    <tr><td>FASTQ <code>.fastq</code></td><td><code>.fastq.gz</code></td><td>none</td><td>no file header</td><td><code>zcat r_1.fastq.gz | head -4</code></td></tr>
+    <tr><td>FASTA <code>.fa</code></td><td><code>.fa.gz</code> (bgzip)</td><td><code>.fai</code> <code>.dict</code></td><td><code>grep "&gt;" ref.fa</code></td><td><code>samtools faidx ref.fa chr17:7676154-7676154</code></td></tr>
+    <tr><td>SAM <code>.sam</code></td><td><b>BAM</b> <code>.bam</code>, <b>CRAM</b> <code>.cram</code></td><td><code>.bai</code> <code>.csi</code> <code>.crai</code></td><td><code>samtools view -H s.bam</code></td><td><code>samtools view s.bam | head</code></td></tr>
+    <tr><td>VCF <code>.vcf</code></td><td><code>.vcf.gz</code> (bgzip), <b>BCF</b> <code>.bcf</code></td><td><code>.tbi</code> <code>.csi</code></td><td><code>bcftools view -h s.vcf.gz</code></td><td><code>bcftools view -H s.vcf.gz | head</code></td></tr>
+  </table>
+  <div class="cols">
+    <div class="small">
+      <p><b>BAM</b> is SAM in binary, with the same header and the same columns. <b>CRAM</b> goes further: it stores only the differences from the reference, so you need the same reference to read it back.</p>
+      <p><b>bgzip</b> compresses in small blocks (under 64 kB each). With an index, a program jumps to the right block and reads one gene, not the whole genome.</p>
+    </div>
+    <div class="panel small">
+      <b>One person, about 37× (NA12878)</b>
+      <svg id="na-chart" viewBox="0 0 560 130" width="100%"></svg>
+      758 million reads, 113.7 billion bases.
+    </div>
+  </div>
+  <aside class="notes">5 min. END OF SESSION 1 is a good place here. Sizes: ENA file report for ERR3239334 (13.02 + 14.36 GB FASTQ, 15.80 GB CRAM). Coverage: 113.7 Gb / 3.1 Gb = 37x; the study is described as "30x", which is the minimum promised after removing duplicates and low-quality reads. Trap: the index must be newer than the file and sit next to it, with the same name.</aside>
+</section>
+
+<!-- VCF header -->
+<section>
+  <h2>VCF header: a dictionary for the columns below it</h2>
+  <div class="fv" id="fv-vcf">
+    <pre class="file"><span data-n="1"><span class="k">##fileformat</span>=VCFv4.2</span>
+<span data-n="2"><span class="k">##reference</span>=file:///…/GRCh38_full_analysis_set_plus_decoy_hla.fa</span>
+<span data-n="2"><span class="k">##contig</span>=&lt;ID=chr17,length=83257441&gt;</span>
+<span data-n="3"><span class="k">##FILTER</span>=&lt;ID=LowQual,Description="Low quality"&gt;</span>
+<span data-n="4"><span class="k">##INFO</span>=&lt;ID=AF,Number=A,Type=Float,Description="Allele Frequency, for each ALT allele, in the same order as listed"&gt;</span>
+<span data-n="5"><span class="k">##FORMAT</span>=&lt;ID=GT,Number=1,Type=String,Description="Genotype"&gt;</span>
+<span data-n="5"><span class="k">##FORMAT</span>=&lt;ID=AD,Number=.,Type=Integer,Description="Allelic depths for the ref and alt alleles in the order listed"&gt;</span>
+<span data-n="6"><span class="c">#CHROM  POS  ID  REF  ALT  QUAL  FILTER  INFO  FORMAT  …  NA12878  …</span></span></pre>
+    <div class="leg">
+      <div data-n="1"><span><b>Version.</b> Required, and always the very first line.</span></div>
+      <div data-n="2"><span><b>Reference and contigs.</b> Which genome the positions refer to.</span></div>
+      <div data-n="3"><span><b>FILTER.</b> Reasons a variant can fail. A variant that passes all of them says <code>PASS</code>.</span></div>
+      <div data-n="4"><span><b>INFO.</b> Defines each key that describes the <i>site</i>, over all samples.</span></div>
+      <div data-n="5"><span><b>FORMAT.</b> Defines each value stored for <i>every sample</i>.</span></div>
+      <div data-n="6"><span><b>The column line,</b> with one <code>#</code>. 8 fixed columns, then FORMAT, then one column per sample (the <code>SM</code> names from the BAM).</span></div>
+    </div>
+  </div>
+  <p class="small"><code>Number=A</code> means one value per ALT allele; <code>Number=G</code>, one per possible genotype; <code>Number=.</code>, any number.</p>
+  <aside class="notes">5 min. Real lines from the 1000 Genomes 30x joint VCF for chromosome 17 (3,202 people, so 3,202 sample columns). ## = meta-information, # = column names, no # = data. If you do not know what a code in a VCF means, the answer is inside the same file. Maths: with k alleles there are k(k+1)/2 genotypes for a diploid, so Number=G is 3 when there is one ALT.</aside>
+</section>
+
+<!-- VCF record -->
+<section>
+  <h2>VCF record: the same base, now a variant</h2>
+  <pre class="file" style="font-size:0.45em"><span class="c">#CHROM  POS      ID  REF  ALT  QUAL         FILTER  INFO                           FORMAT                    NA12878</span>
+chr17   7676154  .   <b>G</b>    <b>C</b>    2.05975e+06  PASS    AC=3483;AF=0.543879;AN=6404;…  GT:AB:AD:DP:GQ:PGT:PID:PL  0/1:0.5:14,14:28:99:.:.:392,0,396</pre>
+  <div class="cols">
+    <div>
+      <table class="tbl" style="font-size:0.56em">
+        <tr><th>NA12878</th><th>Value</th><th>Meaning</th></tr>
+        <tr><td><code>GT</code></td><td class="mono">0/1</td><td>0 = REF, 1 = ALT: one G and one C, heterozygous</td></tr>
+        <tr><td><code>AD</code></td><td class="mono">14,14</td><td>14 reads with G, 14 with C</td></tr>
+        <tr><td><code>DP</code></td><td class="mono">28</td><td>reads used at this site</td></tr>
+        <tr><td><code>GQ</code></td><td class="mono">99</td><td>confidence in the genotype (Phred, capped at 99)</td></tr>
+        <tr><td><code>PL</code></td><td class="mono">392,0,396</td><td>Phred-scaled likelihoods of 0/0, 0/1, 1/1. The best one is 0</td></tr>
+      </table>
+      <p class="small"><b>The site, over 3,202 people:</b> AF = AC / AN = 3,483 / 6,404 = 0.544. AN = 2 × 3,202, two alleles per person.</p>
+    </div>
+    <div class="small">
+      <div class="panel" id="pl-q"></div>
+      <div class="callout"><b>gVCF</b>, the step before: one file per person that also records the stretches with <i>no</i> variant, using <code>&lt;NON_REF&gt;</code> as ALT. Then “no variant” and “no data” can be told apart when many people are joined into one VCF.</div>
+      <p><b>Indels keep the base before:</b> <code>CTTT → C</code> at chr17:7,675,393 is a deletion of TTT, starting one base later.</p>
+    </div>
+  </div>
+  <aside class="notes">7 min. Real row; INFO shortened. PL 392 for 0/0 means that homozygous reference is 10^-39.2 times as likely as the heterozygote, given the reads. The balance 14:14 is what a fair coin predicts: Binomial(28, 0.5). QUAL is huge because it is for 3,202 people together. 0/1 is unphased; 0|1 with a vertical bar is phased. The ID column is a dot here; dbSNP calls this variant rs1042522. CTTT>C is also a real NA12878 variant, from the GIAB benchmark.</aside>
+</section>
+
+<!-- BED GFF GTF -->
+<section>
+  <h2>BED, GFF3 and GTF: lists of regions</h2>
+  <p class="small" style="margin:0"><b>BED:</b> no header. Three required columns (chromosome, start, end), up to nine more. <b>0-based, half-open.</b></p>
+  <pre class="file">chr17   7674411   7678712   <span class="m">← a region where NA12878's variants are known with high confidence (GIAB)</span></pre>
+  <p class="small" style="margin:0"><b>GFF3:</b> first line is <code>##gff-version 3</code>. Nine columns, <code>key=value;</code> in the ninth. <b>1-based, closed.</b></p>
+  <pre class="file"><span class="k">##gff-version 3</span>
+17   havana   CDS   7675994   7676272   .   -   0   ID=CDS:ENSP00000269305;Parent=transcript:ENST00000269305;protein_id=ENSP00000269305</pre>
+  <p class="small" style="margin:0"><b>GTF:</b> the same nine columns, but <code>key "value";</code> in the ninth. Lines starting with <code>#</code> are optional. <b>1-based, closed.</b></p>
+  <pre class="file"><span class="k">#gtf-version 2.2</span>
+<span class="k">#!genome-build GRCh38.p14</span>
+NC_000017.11   BestRefSeq   CDS   7675994   7676272   .   -   0   gene_id "TP53"; transcript_id "NM_000546.6"; exon_number "4"; …</pre>
+  <div class="cols">
+    <div class="small"><p><b>The nine columns:</b> sequence, source, feature type, start, end, score, strand, phase, attributes.</p>
+      <p>BED says <i>where to look</i>. GFF3 and GTF say <i>what is there</i>: genes, exons, coding sequence.</p></div>
+    <div class="panel small" id="bed-q"></div>
+  </div>
+  <aside class="notes">5 min. All three lines contain our base, chr17:7,676,154. The GFF3 line is from Ensembl (chromosome "17"), the GTF line from NCBI RefSeq (chromosome "NC_000017.11", attributes shortened). A UCSC track line ("track name=...") may come before BED lines for the browser, but the BED specification says a file with track lines is not valid BED. PLINK also has a .bed file: it is binary and holds genotypes, a completely different format.</aside>
+</section>
+
+<!-- One base through every file -->
+<section>
+  <h2>One base, followed through every file</h2>
+  <table class="tbl" style="font-size:0.54em">
+    <tr><th>File</th><th>What the file says</th><th>What we learn</th></tr>
+    <tr><td><b>FASTQ</b></td><td class="mono">@A00296:43:HCLHLDSXX:4:1551:24532:34460/1<br>GCAGGGGCCGCCGGTGTAGGAGCTGCTGGTGCAGGGGCCACG<b class="nt-C">C</b>GGGGAGC…</td><td>The 43rd base of a read is <b>C</b>. Nobody knows yet where it belongs.</td></tr>
+    <tr><td><b>FASTA</b></td><td class="mono">chr17, base 7,676,154: <b class="nt-G">G</b></td><td>What the reference genome has there.</td></tr>
+    <tr><td><b>BAM</b></td><td class="mono">99 &nbsp;chr17 &nbsp;7676112 &nbsp;60 &nbsp;150M &nbsp;… &nbsp;MD:Z:42G107</td><td>The read belongs on chr17, and it differs from the reference at 7,676,154.</td></tr>
+    <tr><td><b>VCF</b></td><td class="mono">chr17 &nbsp;7676154 &nbsp;G &nbsp;C &nbsp;PASS &nbsp;GT 0/1 &nbsp;AD 14,14</td><td>28 reads agree on a <b>heterozygous variant</b>, not a sequencing error.</td></tr>
+    <tr><td><b>BED</b></td><td class="mono">chr17 &nbsp;7674411 &nbsp;7678712</td><td>It lies in a region where calls can be trusted.</td></tr>
+    <tr><td><b>GTF</b></td><td class="mono">CDS &nbsp;7675994 &nbsp;7676272 &nbsp;- &nbsp;TP53</td><td>It is in the coding sequence of <b>TP53</b>, on the minus strand.</td></tr>
+    <tr><td><b>Annotated VCF</b></td><td class="mono">missense_variant &nbsp;c.215C&gt;G &nbsp;p.Pro72Arg &nbsp;rs1042522</td><td>Codon 72 changes from c<b>C</b>c (proline) to c<b>G</b>c (arginine).</td></tr>
+  </table>
+  <div class="cols">
+    <div class="callout q small"><b>G&gt;C or C&gt;G?</b> Both. VCF always uses the plus strand. TP53 is on the minus strand, so the gene's own name for the change uses the complement: G→C becomes C→G.</div>
+    <div class="panel small"><b>A common, harmless difference.</b> 54% of the alleles in the 1000 Genomes data are C here. “Variant” means different from the reference, not “mutation that causes disease”.</div>
+  </div>
+  <aside class="notes">5 min. The summary of the whole pipeline. The FASTQ line is this read's sequence as it appears in the alignment file. The annotation is from Ensembl VEP (SIFT: tolerated, PolyPhen: benign). 54%: AF = 0.544 in the 3,202-person data set; it ranges from 0.33 (African) to 0.72 (European), so "the reference allele" is simply what the reference donor carried.</aside>
+</section>
+
+<!-- Hook -->
+<section>
+  <h2>Database files: one genome, four formats</h2>
+  <div class="cols">
+    <div>
+      <p class="small">The 5,386-base genome of φX174 downloaded in four formats:</p>
+      <svg id="size-chart" viewBox="0 0 560 230" width="100%"></svg>
+    </div>
+    <div>
+      <div class="panel" id="hook-q"></div>
+      <p class="small">A format is a <b>contract</b>: the order and meaning of every line, so a program written by someone else can read your file.</p>
+    </div>
+  </div>
+  <aside class="notes">3 min. Now the files you download from databases instead of making yourself. Sizes measured in the notebook: FASTA 5.5 kB, GenBank 26.2, EMBL 26.2, XML 71.3. The 2-bit minimum would be 1.3 kB.</aside>
+</section>
+
+<!-- GenBank -->
 <section>
   <h2>GenBank: a labelled record</h2>
   <div class="cols w60">
@@ -86,14 +400,14 @@ GATAAAGCAGGAATTACTACTGCTTGTTTACGAATTAAATCGAAGTGGACTGCTGGCGGAAAATGAGAAA
 <span class="k">//</span></pre>
     <div class="small">
       <p>Keywords at the left margin; the <b>FEATURES</b> table holds the annotation; the sequence comes after <b>ORIGIN</b>, numbered; <code>//</code> ends the record.</p>
-      <div class="callout q">Look at <code>join(3981..5386,1..136)</code>: this gene runs past the end of the circular genome and continues at base 1. Coordinates are <b>1-based and closed</b> (Lecture 1.5).</div>
+      <div class="callout q">Look at <code>join(3981..5386,1..136)</code>: this gene runs past the end of the circular genome and continues at base 1. Coordinates are <b>1-based and closed</b> (see <i>Public databases</i>).</div>
       <div class="panel" id="gb-q"></div>
     </div>
   </div>
-  <aside class="notes">5 min. Biopython reads exactly this (Lecture 1.3 notebook).</aside>
+  <aside class="notes">5 min. Biopython reads exactly this (<i>Genome organisation</i> notebook).</aside>
 </section>
 
-<!-- 5 · EMBL + XML -->
+<!-- EMBL + XML -->
 <section>
   <h2>The same information, other layouts</h2>
   <div class="cols">
@@ -120,117 +434,47 @@ GATAAAGCAGGAATTACTACTGCTTGTTTACGAATTAAATCGAAGTGGACTGCTGGCGGAAAATGAGAAA
       complete genome<span class="k">&lt;/GBSeq_definition&gt;</span>
   <span class="m">…</span>
 <span class="m">&lt;/GBSeq&gt;</span></pre>
-      <p class="small">Bulky (71 kB for this genome) but unambiguous. JSON is the modern lighter cousin (the APIs in 1.5).</p>
+      <p class="small">Bulky (71 kB for this genome) but unambiguous. JSON is the modern lighter cousin (used by the database APIs).</p>
     </div>
   </div>
   <aside class="notes">4 min. INSDC: GenBank, ENA (EMBL format) and DDBJ hold the same records.</aside>
 </section>
 
-<!-- 5b · The record on the web -->
+<!-- The record on the web -->
 <section>
   <h2>Where the files come from</h2>
   <div id="tour-phix"></div>
-  <aside class="notes">2 min. The ENA page for J02482 (screenshot 26 Nov 2026). ④ is where the EMBL text on the previous slide came from: "View" opens it in the browser, "Download" saves the file. The page also shows an MD5 checksum, which comes back in Lecture 2.5.</aside>
+  <aside class="notes">2 min. The ENA page for J02482 (screenshot 26 Nov 2026). ④ is where the EMBL text on the previous slide came from: "View" opens it in the browser, "Download" saves the file. The page also shows an MD5 checksum, which comes back in <i>Finding and downloading data</i>.</aside>
 </section>
 
-<!-- 6 · FASTQ + ASCII -->
+<!-- Other omics -->
 <section>
-  <h2>FASTQ: sequence plus quality, four lines per read</h2>
-  <div class="cols w60">
-    <pre class="file" style="margin:0"><span class="k">@SRR41113426.1 M01380:141:000000000-C9GH3:1:1102:24051:2228/1</span>
-GGAGTTTAATCATGTTTCAGGGGTTTATTTCTCGCCATAATTC…
-<span class="k">+</span>
-GGGFGGGGGGGGGGGAFGGGGGGFDGGGGGGGGGGGDFFGGGG…</pre>
-    <ol class="small" style="margin:0">
-      <li><code>@</code> + read name (instrument, run, flow cell, tile, x, y, mate)</li>
-      <li>the sequence</li>
-      <li><code>+</code> separator</li>
-      <li>one quality character per base</li>
-    </ol>
-  </div>
-  <div class="cols">
-    <div class="small">
-      <p>Quality characters encode Phred scores as <b>ASCII code − 33</b> (“Phred+33”, standard since ~2011; some old Illumina files used +64).</p>
-      <div class="ascii" id="ascii"></div>
-    </div>
-    <div class="small">
-      <p><b>Why add 33?</b> ASCII codes 0–32 are invisible control characters and the space. Code 33 (<code>!</code>) is the first printable one, so Q0 → <code>!</code>.</p>
-      <p>Real φX174 MiSeq read above: <code>G</code> = 71 − 33 = <b>Q38</b>.</p>
-    </div>
-  </div>
-  <aside class="notes">4 min. Watch out: '@' can also appear as a quality character, so never parse FASTQ by searching for lines that start with '@'. Count lines in fours.</aside>
+  <h2>Other omics, other files</h2>
+  <table class="tbl" style="font-size:0.52em">
+    <tr><th>Data</th><th>File</th><th>Holds</th><th>How it begins</th></tr>
+    <tr><td><b>RNA-seq</b></td><td>count matrix <code>.tsv</code> <code>.csv</code></td><td>genes × samples, whole numbers</td><td>one row of column names: gene ID, then the samples</td></tr>
+    <tr><td><b>Single-cell</b></td><td><code>.mtx</code> (sparse matrix)</td><td>only the non-zero counts: row, column, value</td><td><code>%%MatrixMarket matrix coordinate integer general</code></td></tr>
+    <tr><td></td><td><code>.h5ad</code> <code>.h5</code></td><td>matrix and cell labels together</td><td>binary, HDF5 (the same container as fast5)</td></tr>
+    <tr><td><b>ChIP-seq, ATAC-seq</b></td><td><code>.narrowPeak</code></td><td>peaks: BED with 10 columns</td><td>no header</td></tr>
+    <tr><td><b>Signal along a genome</b></td><td><code>.bedGraph</code> → <code>.bw</code> (bigWig)</td><td>a value for every region</td><td>optional <code>track type=bedGraph</code> line; bigWig is binary</td></tr>
+    <tr><td><b>Genotyping arrays</b></td><td>PLINK <code>.bed</code> <code>.bim</code> <code>.fam</code></td><td>genotypes, 2 bits each</td><td>binary <code>6c 1b 01</code>. <b>Not</b> the BED of the last slides!</td></tr>
+    <tr><td><b>Proteomics, metabolomics</b></td><td><code>.mzML</code></td><td>mass spectra</td><td>XML: <code>&lt;?xml …?&gt;</code> then <code>&lt;mzML …&gt;</code></td></tr>
+    <tr><td></td><td><code>.mgf</code></td><td>fragment spectra as peak lists</td><td><code>BEGIN IONS</code></td></tr>
+    <tr><td><b>Protein structures</b></td><td><code>.pdb</code></td><td>x, y, z of every atom</td><td><code>HEADER    ANTITUMOR PROTEIN/DNA   11-JUL-95   1TUP</code></td></tr>
+    <tr><td></td><td><code>.cif</code> (mmCIF)</td><td>the same, current standard</td><td><code>data_1TUP</code></td></tr>
+  </table>
+  <p class="small">1TUP is p53 bound to DNA. Almost all sequencing data starts as FASTQ and most of it passes through BAM; the files differ <i>after</i> alignment, because the question differs.</p>
+  <aside class="notes">4 min. Do not read the table out. Ask which rows are "a matrix", "a list of intervals" or "a tree of tags": there are only a few basic shapes. PLINK .bed versus BED is a real trap. 2 bits per genotype is the same idea as 2 bits per base. Plain FASTQ/BAM applies to sequencing-based omics, not to mass spectrometry.</aside>
 </section>
 
-<!-- 7 · Decode game -->
-<section data-results="board">
-  <h2>What Phred score is this character?</h2>
-  <div id="decode-game" class="panel" style="max-width:900px;margin:0 auto"></div>
-  <p class="small" style="text-align:center">Use the ASCII table on the previous slide, or remember: <code>5</code>=53, <code>?</code>=63, <code>I</code>=73.</p>
-  <aside class="notes">4 min. Six characters; each first answer counts.</aside>
-</section>
-
-<!-- 8 · fast5 / POD5 / BAM -->
-<section>
-  <h2>fast5, POD5 and BAM</h2>
-  <div class="cols">
-    <div>
-      <svg viewBox="0 0 520 300" width="100%">
-        <g font-family="JetBrains Mono, monospace" font-size="15">
-          <rect x="10" y="10" width="220" height="34" rx="8" fill="#e3dcff"/><text x="22" y="32">reads.fast5  (HDF5)</text>
-          <line x1="40" y1="44" x2="40" y2="270" stroke="#9aa3b2" stroke-width="2"/>
-          <line x1="40" y1="75" x2="70" y2="75" stroke="#9aa3b2" stroke-width="2"/><rect x="70" y="58" width="200" height="32" rx="8" fill="#f4f6fa" stroke="#dde2ea"/><text x="82" y="79">read_0001/</text>
-          <line x1="100" y1="90" x2="100" y2="240" stroke="#9aa3b2" stroke-width="2"/>
-          <line x1="100" y1="120" x2="130" y2="120" stroke="#9aa3b2" stroke-width="2"/><text x="136" y="125">Raw/Signal  <tspan fill="#5b6475">[current values]</tspan></text>
-          <line x1="100" y1="160" x2="130" y2="160" stroke="#9aa3b2" stroke-width="2"/><text x="136" y="165">channel_id  <tspan fill="#5b6475">[pore, sampling rate]</tspan></text>
-          <line x1="100" y1="200" x2="130" y2="200" stroke="#9aa3b2" stroke-width="2"/><text x="136" y="205">Analyses/…/Fastq</text>
-          <line x1="40" y1="270" x2="70" y2="270" stroke="#9aa3b2" stroke-width="2"/><text x="76" y="275">read_0002/ …</text>
-        </g>
-      </svg>
-    </div>
-    <div class="small">
-      <ul>
-        <li><b>fast5</b>: Nanopore's original format for the raw current (squiggles, Lecture 2.3), built on <b>HDF5</b>, a general container for big numeric data organised like folders.</li>
-        <li><b>POD5</b>: Nanopore's newer, faster raw-signal format, replacing fast5.</li>
-        <li><b>BAM</b>: binary, compressed; PacBio delivers HiFi reads as unaligned BAM. You'll meet aligned BAM/SAM in later units.</li>
-        <li>Binary files start with a “magic number”: HDF5 files begin with the bytes <code>\x89HDF</code>.</li>
-      </ul>
-    </div>
-  </div>
-  <aside class="notes">3 min. Students won't open fast5 by hand; they should know raw signal is kept so it can be re-basecalled with better models later.</aside>
-</section>
-
-<!-- 9 · Name that format game -->
+<!-- Name that format game -->
 <section data-results="board">
   <h2>Which format is this?</h2>
   <div id="fmt-game" class="panel" style="max-width:1100px;margin:0 auto"></div>
-  <aside class="notes">4 min. All snippets are real records.</aside>
+  <aside class="notes">5 min. Ten cards; all snippets are real records.</aside>
 </section>
 
-<!-- 10 · Size arithmetic -->
-<section>
-  <h2>How big is a FASTQ file?</h2>
-  <div class="cols">
-    <div class="widget">
-      <div class="slider-row"><span>genome size</span><input type="range" id="fs-g" min="6" max="10" step="0.05" value="9.49"><b id="fs-g-v"></b></div>
-      <div class="slider-row"><span>coverage</span><input type="range" id="fs-c" min="1" max="100" value="30"><b id="fs-c-v"></b></div>
-      <div class="slider-row"><span>read length</span><input type="range" id="fs-l" min="50" max="300" step="10" value="150"><b id="fs-l-v"></b></div>
-      <div class="stat-row">
-        <div class="stat"><b id="fs-n"></b><span>reads</span></div>
-        <div class="stat"><b id="fs-raw"></b><span>FASTQ, uncompressed</span></div>
-        <div class="stat"><b id="fs-gz"></b><span>gzip (÷ ~4)</span></div>
-      </div>
-    </div>
-    <div class="small">
-      <p>Bytes per read ≈ header (~60) + sequence (L) + “+” line (1) + quality (L) + 4 line breaks.</p>
-      $$\text{reads} = \frac{\text{coverage} \times G}{L}$$
-      <p>Human, 30×, 150 bp: 620 million reads × ~365 bytes ≈ <b>226 GB</b> uncompressed.</p>
-      <p class="tiny">Compression ratios vary (quality strings compress worse than bases); ÷4 is a rough guide.</p>
-    </div>
-  </div>
-  <aside class="notes">4 min. Ask: what fraction of a FASTQ file is quality? About half, so quality binning (e.g. NovaSeq's few quality levels) saves a lot of space.</aside>
-</section>
-
-<!-- 11 · Quiz -->
+<!-- Quiz -->
 <section>
   <h2>Four questions</h2>
   <div class="cols">
@@ -239,22 +483,28 @@ GGGFGGGGGGGGGGGAFGGGGGGFDGGGGGGGGGGGDFFGGGG…</pre>
   </div>
 </section>
 
-<!-- 12 · Wrap-up -->
+<!-- Wrap-up -->
 <section>
-  <h2>Today in one slide</h2>
-  <table class="tbl" style="font-size:0.56em">
-    <tr><th>Format</th><th>Contains</th><th>Recognise it by</th></tr>
-    <tr><td>FASTA</td><td>sequence(s)</td><td><code>&gt;</code> header line</td></tr>
-    <tr><td>GenBank</td><td>sequence + annotation</td><td>LOCUS … FEATURES … ORIGIN … //</td></tr>
-    <tr><td>EMBL</td><td>sequence + annotation</td><td>two-letter codes ID, AC, DE, FT, SQ</td></tr>
-    <tr><td>XML</td><td>everything, tagged</td><td>&lt;tags&gt;…&lt;/tags&gt;</td></tr>
-    <tr><td>FASTQ</td><td>reads + per-base quality</td><td>4 lines: @, sequence, +, quality</td></tr>
-    <tr><td>fast5 / POD5</td><td>raw nanopore signal</td><td>binary (HDF5 / POD5)</td></tr>
+  <h2>All the formats in one slide</h2>
+  <table class="tbl" style="font-size:0.455em">
+    <tr><th>Format</th><th>Contains</th><th>Header</th><th>First position</th><th>Binary form / index</th></tr>
+    <tr><td><b>BCL</b>, <b>fast5</b>, <b>POD5</b></td><td>raw instrument signal or base calls</td><td>binary (fast5: <code>\x89HDF</code>)</td><td>–</td><td>already binary</td></tr>
+    <tr><td><b>FASTQ</b></td><td>reads + quality</td><td>none; each read starts with <code>@</code></td><td>–</td><td><code>.gz</code></td></tr>
+    <tr><td><b>FASTA</b></td><td>sequences</td><td>none; each sequence starts with <code>&gt;</code></td><td>–</td><td><code>.fai</code> <code>.dict</code></td></tr>
+    <tr><td><b>SAM</b></td><td>aligned reads</td><td><code>@HD @SQ @RG @PG</code></td><td>1</td><td>BAM, CRAM / <code>.bai</code> <code>.crai</code></td></tr>
+    <tr><td><b>VCF</b>, <b>gVCF</b></td><td>variants and genotypes</td><td><code>##fileformat</code> first … <code>#CHROM</code> last</td><td>1</td><td><code>.vcf.gz</code>, BCF / <code>.tbi</code></td></tr>
+    <tr><td><b>BED</b></td><td>regions</td><td>none</td><td><b>0</b> (half-open)</td><td>bigBed / <code>.tbi</code></td></tr>
+    <tr><td><b>GFF3</b></td><td>genes and features</td><td><code>##gff-version 3</code></td><td>1</td><td><code>.gz</code> / <code>.tbi</code></td></tr>
+    <tr><td><b>GTF</b></td><td>genes, transcripts, exons</td><td>optional, e.g. <code>#gtf-version 2.2</code></td><td>1</td><td><code>.gz</code> / <code>.tbi</code></td></tr>
+    <tr><td><b>GenBank</b> / <b>EMBL</b></td><td>sequence + annotation</td><td><code>LOCUS</code> … <code>//</code> / <code>ID</code> … <code>//</code></td><td>1</td><td>–</td></tr>
+    <tr><td><b>XML</b>, <b>mzML</b></td><td>anything, tagged</td><td><code>&lt;?xml …?&gt;</code></td><td>–</td><td>–</td></tr>
   </table>
-  <div class="cols" style="margin-top:0.5em">
-    <div class="panel small"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.4_file_formats.ipynb" target="_blank">2.4_file_formats.ipynb</a><br>Read φX174 in four formats and real FASTQ reads with base R.</div>
-    <div class="panel small"><b>Reading:</b> Buffalo, ch. 10 · Pevsner, ch. 2<br><b>Next: Lecture 2.5</b>, finding and downloading data.</div>
+  <p class="small"><b>Three habits:</b> look at the header before the data; check that the reference genome is the same in every file; check whether counting starts at 0 or 1.</p>
+  <div class="cols">
+    <div class="panel small"><b>Notebook (Colab, R):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.4_file_formats.ipynb" target="_blank">file_formats.ipynb</a><br>Read φX174 in four formats and real FASTQ reads with base R.</div>
+    <div class="panel small"><b>Reading:</b> Buffalo, ch. 9–11 · Pevsner, ch. 2 and 9<br><b>Related topic:</b> finding and downloading data.</div>
   </div>
+  <aside class="notes">2 min. The page to photograph. Binary forms carry the same header as their text form.</aside>
 </section>
 
 
@@ -263,12 +513,13 @@ GGGFGGGGGGGGGGGAFGGGGGGFDGGGGGGGGGGGDFFGGGG…</pre>
 <section class="sources-slide">
   <h2>Sources and further reading</h2>
   <div class="sources">
-    <h4>Data used</h4><ul><li><a href="https://www.ncbi.nlm.nih.gov/nuccore/NC_001422.1" target="_blank" rel="noopener">Phage φX174 genome, NCBI RefSeq NC_001422.1</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/J02482" target="_blank" rel="noopener">Phage φX174, original EMBL record J02482 (ENA)</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/SRR41113426" target="_blank" rel="noopener">Run SRR41113426 (MiSeq, φX174), ENA</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/SRR1039508" target="_blank" rel="noopener">Run SRR1039508 (HiSeq 2000, airway smooth muscle RNA-seq), ENA</a></li></ul>
-    <h4>Formats and specifications</h4><ul><li><a href="https://www.ncbi.nlm.nih.gov/genbank/samplerecord/" target="_blank" rel="noopener">NCBI: a GenBank record explained, field by field</a></li><li><a href="https://www.insdc.org/submitting-standards/feature-table/" target="_blank" rel="noopener">INSDC feature table definition (join(), location syntax)</a></li><li><a href="https://ftp.ebi.ac.uk/pub/databases/ena/sequence/release/doc/usrman.txt" target="_blank" rel="noopener">EMBL flat file user manual (line codes ID, AC, FT, SQ …)</a></li><li><a href="https://www.ncbi.nlm.nih.gov/dtd/NCBI_GBSeq.dtd" target="_blank" rel="noopener">NCBI GBSeq XML definition</a></li><li>Cock PJA et al. (2010). The Sanger FASTQ file format for sequences with quality scores, and the Solexa/Illumina FASTQ variants. <i>Nucleic Acids Research</i>. <a href="https://doi.org/10.1093/nar/gkp1137" target="_blank" rel="noopener">doi:10.1093/nar/gkp1137</a> <span class="src-note">— the FASTQ format and Phred+33 encoding</span></li><li><a href="https://www.rfc-editor.org/rfc/rfc20" target="_blank" rel="noopener">ASCII (RFC 20)</a></li><li><a href="https://www.hdfgroup.org/solutions/hdf5/" target="_blank" rel="noopener">HDF5 (the container behind fast5)</a></li><li><a href="https://github.com/nanoporetech/pod5-file-format" target="_blank" rel="noopener">POD5 file format (Oxford Nanopore)</a></li><li><a href="https://pacbiofileformats.readthedocs.io/en/latest/BAM.html" target="_blank" rel="noopener">PacBio BAM format</a></li></ul>
+    <h4>Data used</h4><ul><li><a href="https://www.ncbi.nlm.nih.gov/nuccore/NC_001422.1" target="_blank" rel="noopener">Phage φX174 genome, NCBI RefSeq NC_001422.1</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/J02482" target="_blank" rel="noopener">Phage φX174, original EMBL record J02482 (ENA)</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/SRR41113426" target="_blank" rel="noopener">Run SRR41113426 (MiSeq, φX174), ENA</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/SRR1039508" target="_blank" rel="noopener">Run SRR1039508 (HiSeq 2000, airway smooth muscle RNA-seq), ENA</a></li><li><a href="https://www.ebi.ac.uk/ena/browser/view/ERR3239334" target="_blank" rel="noopener">Run ERR3239334: whole genome of NA12878 (New York Genome Center), ENA</a></li><li><a href="https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_raw_GT_with_annot/" target="_blank" rel="noopener">1000 Genomes 30x: joint-called VCF files used for chr17</a></li><li><a href="https://ftp.ncbi.nlm.nih.gov/giab/ftp/release/NA12878_HG001/latest/GRCh38/" target="_blank" rel="noopener">Genome in a Bottle benchmark for NA12878 (HG001, v4.2.1): VCF and BED</a></li><li><a href="https://www.ncbi.nlm.nih.gov/snp/rs1042522" target="_blank" rel="noopener">dbSNP rs1042522 (TP53 p.Pro72Arg)</a></li><li><a href="https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000001405.40/" target="_blank" rel="noopener">NCBI RefSeq annotation of GRCh38.p14 (GTF)</a></li><li><a href="https://www.rcsb.org/structure/1TUP" target="_blank" rel="noopener">PDB 1TUP: p53 bound to DNA</a></li></ul>
+    <h4>Papers</h4><ul><li>Li H et al. (2009). The Sequence Alignment/Map format and SAMtools. <i>Bioinformatics</i>. <a href="https://doi.org/10.1093/bioinformatics/btp352" target="_blank" rel="noopener">doi:10.1093/bioinformatics/btp352</a> <span class="src-note">— SAM, BAM and SAMtools</span></li><li>Danecek P et al. (2011). The variant call format and VCFtools. <i>Bioinformatics</i>. <a href="https://doi.org/10.1093/bioinformatics/btr330" target="_blank" rel="noopener">doi:10.1093/bioinformatics/btr330</a> <span class="src-note">— VCF and VCFtools</span></li><li>Byrska-Bishop M et al. (2022). High-coverage whole-genome sequencing of the expanded 1000 Genomes Project cohort including 602 trios. <i>Cell</i>. <a href="https://doi.org/10.1016/j.cell.2022.08.004" target="_blank" rel="noopener">doi:10.1016/j.cell.2022.08.004</a> <span class="src-note">— the 1000 Genomes 30x data set</span></li><li>Wagner J et al. (2022). Benchmarking challenging small variants with linked and long reads. <i>Cell Genomics</i>. <a href="https://doi.org/10.1016/j.xgen.2022.100128" target="_blank" rel="noopener">doi:10.1016/j.xgen.2022.100128</a> <span class="src-note">— the Genome in a Bottle benchmark v4.2.1</span></li><li>McLaren W et al. (2016). The Ensembl Variant Effect Predictor. <i>Genome Biology</i>. <a href="https://doi.org/10.1186/s13059-016-0974-4" target="_blank" rel="noopener">doi:10.1186/s13059-016-0974-4</a> <span class="src-note">— Ensembl VEP, variant annotation</span></li></ul>
+    <h4>Formats and specifications</h4><ul><li><a href="https://www.ncbi.nlm.nih.gov/genbank/samplerecord/" target="_blank" rel="noopener">NCBI: a GenBank record explained, field by field</a></li><li><a href="https://www.insdc.org/submitting-standards/feature-table/" target="_blank" rel="noopener">INSDC feature table definition (join(), location syntax)</a></li><li><a href="https://ftp.ebi.ac.uk/pub/databases/ena/sequence/release/doc/usrman.txt" target="_blank" rel="noopener">EMBL flat file user manual (line codes ID, AC, FT, SQ …)</a></li><li><a href="https://www.ncbi.nlm.nih.gov/dtd/NCBI_GBSeq.dtd" target="_blank" rel="noopener">NCBI GBSeq XML definition</a></li><li>Cock PJA et al. (2010). The Sanger FASTQ file format for sequences with quality scores, and the Solexa/Illumina FASTQ variants. <i>Nucleic Acids Research</i>. <a href="https://doi.org/10.1093/nar/gkp1137" target="_blank" rel="noopener">doi:10.1093/nar/gkp1137</a> <span class="src-note">— the FASTQ format and Phred+33 encoding</span></li><li><a href="https://www.rfc-editor.org/rfc/rfc20" target="_blank" rel="noopener">ASCII (RFC 20)</a></li><li><a href="https://www.hdfgroup.org/solutions/hdf5/" target="_blank" rel="noopener">HDF5 (the container behind fast5)</a></li><li><a href="https://github.com/nanoporetech/pod5-file-format" target="_blank" rel="noopener">POD5 file format (Oxford Nanopore)</a></li><li><a href="https://pacbiofileformats.readthedocs.io/en/latest/BAM.html" target="_blank" rel="noopener">PacBio BAM format</a></li><li><a href="https://samtools.github.io/hts-specs/SAMv1.pdf" target="_blank" rel="noopener">SAM/BAM specification</a></li><li><a href="https://samtools.github.io/hts-specs/CRAMv3.pdf" target="_blank" rel="noopener">CRAM specification</a></li><li><a href="https://samtools.github.io/hts-specs/VCFv4.2.pdf" target="_blank" rel="noopener">VCF 4.2 specification</a></li><li><a href="https://samtools.github.io/hts-specs/BEDv1.pdf" target="_blank" rel="noopener">BED specification</a></li><li><a href="https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md" target="_blank" rel="noopener">GFF3 specification</a></li><li><a href="https://www.gencodegenes.org/pages/data_format.html" target="_blank" rel="noopener">GTF as used by GENCODE</a></li><li><a href="https://gatk.broadinstitute.org/hc/en-us/articles/360035531812-GVCF-Genomic-Variant-Call-Format" target="_blank" rel="noopener">GATK: gVCF explained</a></li><li><a href="https://genome.ucsc.edu/FAQ/FAQformat.html" target="_blank" rel="noopener">UCSC: file formats for browser tracks (narrowPeak, bedGraph, bigWig)</a></li><li><a href="https://www.cog-genomics.org/plink/1.9/formats#bed" target="_blank" rel="noopener">PLINK .bed binary genotype format</a></li></ul>
     <h4>Textbooks</h4><ul><li>Buffalo, <i>Bioinformatics Data Skills</i>, ch. 10: Working with Sequence Data</li><li>Pevsner, <i>Bioinformatics and Functional Genomics</i>, ch. 2: Access to Sequence Data and Related Information</li></ul>
   </div>
-  <p class="tiny" style="text-align:center;margin:0.3em 0 0">Every number on these slides comes from the records and papers above. Links open in a new tab (checked 30 Nov 2026).</p>
-  <aside class="notes">Appendix: not part of the 45-minute lecture. Point students here when they ask "where does this number come from?"</aside>
+  <p class="tiny" style="text-align:center;margin:0.3em 0 0">Every number on these slides comes from the records and papers above. Links open in a new tab (checked 16 Dec 2026).</p>
+  <aside class="notes">Appendix: not part of the lecture. Point students here when they ask "where does this number come from?"</aside>
 </section>
 <!-- /Sources slide -->
 
@@ -284,7 +535,7 @@ CG.initDeck();
 CG.siteTour(document.getElementById('tour-phix'), [
   { label: 'ENA (EMBL format)', img: '../assets/img/screens/ena_j02482.jpg', url: 'https://www.ebi.ac.uk/ena/browser/view/J02482', date: '26 Nov 2026',
     legend: ['Accession.version <span class="mono">J02482.1</span>: the ID line of the EMBL file', 'Topology <b>circular</b>: why a gene can be <span class="mono">join(3981..5386,1..136)</span>', 'Base count <b>5386</b>, the length in the <span class="mono">ID</span> and <span class="mono">SQ</span> lines', 'The same record as <b>EMBL</b> or <b>FASTA</b>: view in the browser or download the file'],
-    note: 'Further down the page: an <b>MD5 checksum</b> of the sequence (Lecture 2.5).' },
+    note: 'Further down the page: an <b>MD5 checksum</b> of the sequence (see <i>Finding and downloading data</i>).' },
   { label: 'NCBI (GenBank format)', optional: true, img: '../assets/img/screens/nuccore.jpg', url: 'https://www.ncbi.nlm.nih.gov/nuccore/NC_001422.1', date: '26 Nov 2026',
     legend: ['RefSeq accession <span class="mono">NC_001422.1</span>', 'The LOCUS line: 5386 bp, DNA, circular', '"Send to → File" saves GenBank, FASTA or XML'] }
 ]);
@@ -296,7 +547,7 @@ $('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
 (function () {
   var svg = $('size-chart'), data = [['2-bit minimum', 1.3], ['FASTA', 5.5], ['GenBank', 26.2], ['EMBL', 26.2], ['XML', 71.3]];
   data.forEach(function (d, i) {
-    var y = 10 + i * 42, w = d[1] / 71.3 * 380;
+    var y = 10 + i * 42, w = d[1] / 71.3 * 350;
     CG.svgText(svg, 130, y + 22, d[0], { 'text-anchor': 'end', 'font-size': 15 });
     CG.svgEl('rect', { x: 140, y: y + 6, width: Math.max(3, w), height: 24, rx: 4, fill: i === 0 ? '#dde2ea' : '#b9acef' }, svg);
     CG.svgText(svg, 146 + w, y + 23, d[1] + ' kB', { 'font-size': 13, fill: '#5b6475' });
@@ -327,16 +578,81 @@ CG.cardGame($('decode-game'), chars.map(function (ch) {
 }), { id: 'decode', label: 'Decode quality' });
 
 // ---------- Name-that-format game ----------
-var F = ['FASTA', 'FASTQ', 'GenBank', 'EMBL', 'XML', 'fast5 (HDF5)'];
+var F = ['FASTA', 'FASTQ', 'SAM', 'VCF', 'BED', 'GFF3', 'GTF', 'GenBank', 'EMBL', 'fast5 (HDF5)'];
 function pre(t) { return '<pre class="file">' + t + '</pre>'; }
 CG.cardGame($('fmt-game'), [
   { html: pre('@SRR1039508.1 HWI-ST177:290:C0TECACXX:1:1101:1225:2130/1\nCATTGCTGATACCAANNNNNNNNGCATTCCTCAAGGTCTTCC…\n+\nHJJJJJJJJJJJJJJ########00?GHIJJJJJJJIJJJJJ…'), options: F, answer: 1, explain: 'Four lines: @name, sequence, +, quality.' },
-  { html: pre('ID   J02482; SV 1; circular; genomic DNA; STD; VRL; 5386 BP.\nXX\nAC   J02482; M10348; M10379; …\nDE   Coliphage phi-X174, complete genome.'), options: F, answer: 3, explain: 'Two-letter line codes and XX spacers.' },
+  { html: pre('@HD\tVN:1.5\tSO:coordinate\n@SQ\tSN:chr1\tLN:248956422\n@SQ\tSN:chr2\tLN:242193529'), options: F, answer: 2, explain: '@ plus two letters: a SAM header. (FASTQ also starts with @, but with a read name.)' },
   { html: pre('&gt;NC_001422.1 Escherichia phage phiX174, complete genome\nGAGTTTTATCGCTTCCATGACGCAGAAGTTAACACTTTCGGATATTTCTG…'), options: F, answer: 0, explain: '“&gt;” header, then sequence.' },
-  { html: pre('&lt;GBSeq_locus&gt;NC_001422&lt;/GBSeq_locus&gt;\n&lt;GBSeq_length&gt;5386&lt;/GBSeq_length&gt;\n&lt;GBSeq_strandedness&gt;single&lt;/GBSeq_strandedness&gt;'), options: F, answer: 4, explain: 'Named tags around every value.' },
-  { html: pre('LOCUS       NC_001422     5386 bp ss-DNA  circular PHG 11-JAN-2023\nDEFINITION  Escherichia phage phiX174, complete genome.\nACCESSION   NC_001422'), options: F, answer: 2, explain: 'LOCUS / DEFINITION / ACCESSION keywords.' },
-  { html: pre('89 48 44 46 0d 0a 1a 0a 00 00 00 00 00 08 08 00   .HDF............\n<span class="m">(the first bytes of a binary file, shown as hexadecimal)</span>'), options: F, answer: 5, explain: 'The HDF5 “magic number” \\x89HDF: a fast5 raw-signal file.' }
+  { html: pre('##fileformat=VCFv4.1\n##fileDate=2026-12-15\n##source=ClinVar\n##reference=GRCh38'), options: F, answer: 3, explain: 'The first line names the format. This is the start of the ClinVar file.' },
+  { html: pre('chr17\t7673176\t7674309\nchr17\t7674411\t7678712\nchr17\t7678973\t7680476'), options: F, answer: 4, explain: 'No header, just chromosome, start and end.' },
+  { html: pre('NC_000017.11\tBestRefSeq\tCDS\t7675994\t7676272\t.\t-\t0\tgene_id "TP53"; transcript_id "NM_000546.6"; …'), options: F, answer: 6, explain: 'Nine columns with key "value"; pairs. GFF3 would write key=value.' },
+  { html: pre('17\thavana\tCDS\t7675994\t7676272\t.\t-\t0\tID=CDS:ENSP00000269305;Parent=transcript:ENST00000269305;…'), options: F, answer: 5, explain: 'Nine columns with key=value pairs, and Parent= to link the features.' },
+  { html: pre('ID   J02482; SV 1; circular; genomic DNA; STD; VRL; 5386 BP.\nXX\nAC   J02482; M10348; M10379; …\nDE   Coliphage phi-X174, complete genome.'), options: F, answer: 8, explain: 'Two-letter line codes and XX spacers.' },
+  { html: pre('LOCUS       NC_001422     5386 bp ss-DNA  circular PHG 11-JAN-2023\nDEFINITION  Escherichia phage phiX174, complete genome.\nACCESSION   NC_001422'), options: F, answer: 7, explain: 'LOCUS / DEFINITION / ACCESSION keywords.' },
+  { html: pre('89 48 44 46 0d 0a 1a 0a 00 00 00 00 00 08 08 00   .HDF............\n<span class="m">(the first bytes of a binary file, shown as hexadecimal)</span>'), options: F, answer: 9, explain: 'The HDF5 “magic number” \\x89HDF: a fast5 raw-signal file.' }
 ], { id: 'format', label: 'Name that format' });
+
+// ---------- Pipeline map ----------
+(function () {
+  var S = [
+    ['BCL', 'raw base calls', { 'Holds': 'The base call and quality of every cluster, one cycle at a time', 'Written by': 'the sequencer (Illumina)', 'Header': 'binary, not readable by eye', 'Size': 'usually stays at the sequencing centre' }],
+    ['FASTQ', 'reads', { 'Holds': 'Reads and their qualities, in no particular order', 'Written by': 'BCL Convert. Trimming (fastp) writes a cleaned FASTQ; FastQC only writes a quality report', 'Header': 'none for the file. Every read has its own name line:', pre: '@ERR3239334.1 A00217:77:HFJWFDSXX:1:1135:17183:32377/1', 'Size': '<b>27.4 GB</b> compressed, two files: forward and reverse reads' }],
+    ['SAM', 'aligned reads', { 'Holds': 'Each read with its place on the reference genome', 'Written by': 'an aligner (bwa mem) from FASTQ + reference FASTA', 'Header': '<code>@HD</code> <code>@SQ</code> <code>@RG</code> <code>@PG</code>', pre: '@SQ  SN:chr17  LN:83257441  M5:f9a0fb01553adb183568e3eb9d8626db', 'Size': 'so big that it is usually piped straight into BAM and never saved' }],
+    ['BAM / CRAM', 'sorted, marked', { 'Holds': 'The same as SAM, in binary: sorted by position, with duplicates marked', 'Written by': 'samtools sort, then MarkDuplicates (and base-quality recalibration with GATK)', 'Header': 'the SAM header, with one more <code>@PG</code> line for every tool', pre: '@PG  ID:MarkDuplicates  VN:2.4.1  CL:picard.sam.markduplicates.MarkDuplicates …', 'Size': '<b>15.8 GB</b> as CRAM' }],
+    ['gVCF', 'one person', { 'Holds': 'Variants <i>and</i> the stretches checked and found to have none', 'Written by': 'a variant caller (GATK HaplotypeCaller), one file per person', 'Header': 'a VCF header with one extra allele:', pre: '##ALT=&lt;ID=NON_REF,Description="Represents any possible alternative allele at this location"&gt;', 'Size': 'between BAM and VCF' }],
+    ['VCF', 'variants', { 'Holds': 'Only the positions that differ from the reference, with a genotype for each person', 'Written by': 'joint genotyping (GATK GenotypeGVCFs), then filtering', 'Header': '<code>##</code> lines that define every code, then one <code>#CHROM</code> line', pre: '##fileformat=VCFv4.2\n#CHROM  POS  ID  REF  ALT  QUAL  FILTER  INFO  FORMAT  NA12878', 'Size': '<b>0.12 GB</b>: the GIAB benchmark VCF of the same person' }],
+    ['Annotated VCF', 'meaning', { 'Holds': 'Each variant with its gene, effect on the protein, frequency and known disease links', 'Written by': 'VEP or SnpEff, using a GTF/GFF3 and databases such as ClinVar', 'Header': 'the VCF header plus one line that explains the new INFO field (<code>CSQ</code> for VEP, <code>ANN</code> for SnpEff)', 'Size': 'a short list of interesting variants, often exported as a table' }]
+  ], D = [
+    ['Reference FASTA', { 'Holds': 'The genome everything is compared with', 'Used by': 'the aligner, CRAM, the variant caller', 'Header': 'one <code>&gt;</code> line per chromosome', pre: '&gt;chr1  AC:CM000663.2  gi:568336023  LN:248956422  rl:Chromosome  M5:6aef…  AS:GRCh38', 'Comes with': 'indexes: <code>.fai</code>, <code>.dict</code> and the aligner’s own' }],
+    ['BED', { 'Holds': 'A list of regions', 'Used by': 'the variant caller (exome targets) and quality checks (trusted regions)', 'Header': 'none', pre: 'chr17  7674411  7678712' }],
+    ['GFF3 / GTF', { 'Holds': 'Where the genes, transcripts and exons are', 'Used by': 'annotation; also read counting in RNA-seq', 'Header': 'GFF3: <code>##gff-version 3</code>. GTF: optional, for example', pre: '#gtf-version 2.2' }]
+  ];
+  var all = [];
+  function show(b, o) {
+    all.forEach(function (x) { x.classList.toggle('on', x === b); });
+    var h = ''; Object.keys(o).forEach(function (k) { if (k === 'pre') return; h += '<b>' + k + '</b><div>' + o[k] + (k === 'Header' && o.pre ? '<pre class="file">' + o.pre + '</pre>' : '') + '</div>'; });
+    $('fdet').innerHTML = h;
+  }
+  S.forEach(function (x) { var b = document.createElement('button'); b.innerHTML = '<b>' + x[0] + '</b><span>' + x[1] + '</span>'; b.onclick = function () { show(b, x[2]); }; $('flow').appendChild(b); all.push(b); });
+  D.forEach(function (x) { var b = document.createElement('button'); b.textContent = x[0]; b.style.marginRight = '10px'; b.onclick = function () { show(b, x[1]); }; $('side').appendChild(b); all.push(b); });
+  show(all[1], S[1][2]);
+})();
+
+// ---------- Numbered file viewers ----------
+document.querySelectorAll('.fv').forEach(function (v) {
+  var seen = {};
+  v.querySelectorAll('[data-n]').forEach(function (e) {
+    var n = e.dataset.n, inPre = !!e.closest('pre'), s = document.createElement('span');
+    if (inPre && seen[n]) { s.className = 'num'; s.style.visibility = 'hidden'; } else s.className = 'num';
+    if (inPre) seen[n] = 1;
+    s.textContent = n; e.insertBefore(s, e.firstChild);
+    e.onclick = function () { var on = e.classList.contains('on'); v.querySelectorAll('[data-n]').forEach(function (x) { x.classList.toggle('on', !on && x.dataset.n === n); }); };
+  });
+});
+
+// ---------- FLAG decoder ----------
+(function () {
+  var B = ['paired', 'both mates properly aligned', 'this read unmapped', 'mate unmapped', 'on the reverse strand', 'mate on the reverse strand', 'first in pair', 'second in pair', 'secondary alignment', 'fails quality checks', 'duplicate', 'supplementary alignment'];
+  var v = 99, box = $('bits'), bs = B.map(function (t, i) { var b = document.createElement('button'); b.innerHTML = '<span class="mono">' + (1 << i) + '</span> ' + t; b.onclick = function () { v ^= 1 << i; draw(); }; box.appendChild(b); return b; });
+  function draw() {
+    var p = []; bs.forEach(function (b, i) { var on = !!(v & (1 << i)); b.classList.toggle('chosen', on); if (on) p.push(1 << i); });
+    $('flag-v').textContent = v; $('flag-s').textContent = p.join(' + ') || '0';
+  }
+  document.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { v = +b.dataset.f; draw(); }; }); draw();
+})();
+
+// ---------- NA12878 sizes ----------
+[['FASTQ.gz', 27.4], ['CRAM', 15.8], ['VCF.gz', 0.12]].forEach(function (d, i) {
+  var svg = $('na-chart'), y = 4 + i * 42, w = d[1] / 27.4 * 340;
+  CG.svgText(svg, 90, y + 22, d[0], { 'text-anchor': 'end', 'font-size': 17 });
+  CG.svgEl('rect', { x: 100, y: y + 4, width: Math.max(3, w), height: 26, rx: 4, fill: '#b9acef' }, svg);
+  CG.svgText(svg, 108 + Math.max(3, w), y + 23, d[1] + ' GB', { 'font-size': 16, fill: '#5b6475' });
+});
+CG.mcq($('pl-q'), { id: 'vcf-gt', q: 'Another person has GT = 1/1 here. Which bases do they carry?',
+  options: ['G and G', 'G and C', 'C and C'], answer: 2, explain: '1 means the first ALT allele, so 1/1 is C on both chromosomes.' });
+CG.mcq($('bed-q'), { id: 'bed-snv', q: 'How do you write the single base chr17:7,676,154 in BED?',
+  options: ['7676154 7676154', '7676153 7676154', '7676154 7676155'], answer: 1, explain: 'Subtract 1 from the start only. Length = end − start = 1.' });
 
 // ---------- File-size calculator ----------
 (function () {
@@ -354,10 +670,10 @@ CG.mcq($('q1'), { id: 'quiz1', q: '1. Which format stores a quality score for ev
   options: ['FASTA', 'FASTQ', 'GenBank'], answer: 1, explain: 'FASTQ line 4.' });
 CG.mcq($('q2'), { id: 'quiz2', q: '2. In Phred+33, the character <code>I</code> (ASCII 73) means…',
   options: ['Q40', 'Q73', 'Q33'], answer: 0, explain: '73 − 33 = 40.' });
-CG.mcq($('q3'), { id: 'quiz3', q: '3. In EMBL format, annotation features are on lines starting with…',
-  options: ['FT', 'FEATURES', 'AC'], answer: 0, explain: 'FT = feature table (GenBank: FEATURES).' });
-CG.mcq($('q4'), { id: 'quiz4', q: '4. Why keep raw nanopore signal (fast5/POD5) after basecalling?',
-  options: ['it is required by law', 'to re-basecall later with better models', 'it is smaller than FASTQ'], answer: 1, explain: 'Basecallers keep improving; the raw signal can be reprocessed.' });
+CG.mcq($('q3'), { id: 'quiz3', q: '3. A VCF has a sample column called NA12878. Where did the name come from?',
+  options: ['the FASTQ file name', '<code>SM</code> in the BAM header’s <code>@RG</code> line', 'the reference FASTA'], answer: 1, explain: 'The variant caller copies the read group’s SM value.' });
+CG.mcq($('q4'), { id: 'quiz4', q: '4. Which file tells you the aligner and its version?',
+  options: ['FASTQ', 'BAM, in its <code>@PG</code> lines', 'BED'], answer: 1, explain: 'Every program adds a @PG line to the header.' });
 </script>
 </body>
 </html>

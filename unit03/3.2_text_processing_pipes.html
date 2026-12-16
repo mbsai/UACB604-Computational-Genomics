@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3.2 Pipes and Filters</title>
+<title>Pipes and Filters</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -32,7 +32,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 3.2</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Text is data:<br>pipes and filters</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">head · wc · grep · cut · sort · uniq · awk · pipes and redirection</p>
@@ -50,7 +50,7 @@
     </div>
     <div class="panel" id="warm"></div>
   </div>
-  <aside class="notes">3 min. Every FASTQ record is 4 lines (Lecture 2.4), so reads = lines / 4 = 6,758. This "divide by 4" is the first shell arithmetic of the course.</aside>
+  <aside class="notes">3 min. Every FASTQ record is 4 lines (see <i>File formats</i>), so reads = lines / 4 = 6,758. This "divide by 4" is the first shell arithmetic of the course.</aside>
 </section>
 
 <!-- 3 · Look at files -->
@@ -71,7 +71,7 @@
       <p>Before computing anything: what is one line, what separates columns, are there header lines (here: start with <code>#</code>)?</p>
     </div>
   </div>
-  <aside class="notes">3 min. These are the real first lines of the NCBI annotation of E. coli K-12 MG1655 (GCF_000005845.2), with column 9 shortened. GFF = General Feature Format. Coordinates are 1-based and closed (Lecture 1.5), so length = end − start + 1.</aside>
+  <aside class="notes">3 min. These are the real first lines of the NCBI annotation of E. coli K-12 MG1655 (GCF_000005845.2), with column 9 shortened. GFF = General Feature Format. Coordinates are 1-based and closed (see <i>Public databases</i>), so length = end − start + 1.</aside>
 </section>
 
 <!-- 4 · Streams -->
@@ -156,7 +156,7 @@
       <p>Sorting puts equal lines next to each other, so one pass is enough.</p>
     </div>
   </div>
-  <aside class="notes">4 min. The unsorted example is the strand column of the first 12 genes. Many tools (and the R function table(), Lecture 3.4) do this same counting.</aside>
+  <aside class="notes">4 min. The unsorted example is the strand column of the first 12 genes. Many tools (and the R function table(), <i>R for genomics</i>) do this same counting.</aside>
 </section>
 
 <!-- 8 · Cost of sorting -->
@@ -234,7 +234,7 @@ $ awk 'NR % 4 == 2 {print length($0)}' SRR41113426_1.fastq | sort -n | uniq -c</
     <tr><td>read lengths</td><td class="mono">awk 'NR%4==2 {print length($0)}' r.fastq | sort -n | uniq -c</td><td>6,723 reads of 279 bp</td></tr>
     <tr><td>reverse complement</td><td class="mono">echo ACGTTT | rev | tr ACGT TGCA</td><td>AAACGT</td></tr>
   </table>
-  <div class="callout q small">Trap: <code>grep -c '^@' r.fastq</code> gives <b>6,794</b>, not 6,758. In this file 36 <b>quality</b> lines happen to start with <code>@</code> (Q31, Lecture 2.4). Count lines and divide by 4, or match the read names: <code>grep -c '^@SRR'</code>.</div>
+  <div class="callout q small">Trap: <code>grep -c '^@' r.fastq</code> gives <b>6,794</b>, not 6,758. In this file 36 <b>quality</b> lines happen to start with <code>@</code> (Q31, <i>File formats</i>). Count lines and divide by 4, or match the read names: <code>grep -c '^@SRR'</code>.</div>
   <aside class="notes">3 min. All numbers are from the real full files (SRR41113426_1: 6,758 reads; φX174 NC_001422.1). $(( )) is shell arithmetic.</aside>
 </section>
 
@@ -258,8 +258,8 @@ $ awk 'NR % 4 == 2 {print length($0)}' SRR41113426_1.fastq | sort -n | uniq -c</
     <li>Know your format: line-wrapped FASTA and <code>@</code> in quality lines both fool naive commands.</li>
   </ul>
   <div class="cols small">
-    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.2_pipes_and_filters.ipynb" target="_blank">3.2_pipes_and_filters.ipynb</a><br>The full E. coli annotation and all 6,758 read pairs: counts, lengths, GC, the lac operon.</div>
-    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 3 (pipes, redirection) and ch. 7 (Unix data tools).<br><b>Next:</b> Lecture 3.3, running jobs and installing software.</div>
+    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.2_pipes_and_filters.ipynb" target="_blank">pipes_and_filters.ipynb</a><br>The full E. coli annotation and all 6,758 read pairs: counts, lengths, GC, the lac operon.</div>
+    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 3 (pipes, redirection) and ch. 7 (Unix data tools).<br><b>Related topic:</b> running jobs and installing software.</div>
   </div>
 </section>
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3.3 Jobs and Software</title>
+<title>Jobs and Software</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -38,7 +38,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 3.3</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Running jobs and<br>installing software</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">processes · permissions · scripts · exit codes · parallel speed-up · conda, apt, PATH</p>
@@ -95,7 +95,7 @@ $ kill 4877      <span class="m"># ask process 4877 to stop</span></pre>
       <p class="tiny" style="text-align:center;margin:0">A state diagram: nodes are states, arrows are the events that move a process between them.</p>
     </div>
   </div>
-  <aside class="notes">4 min. Assemblers and aligners run for hours: you start them in the background and keep working. The ps/top output is illustrative. A state diagram is another directed graph (like KEGG in 1.5).</aside>
+  <aside class="notes">4 min. Assemblers and aligners run for hours: you start them in the background and keep working. The ps/top output is illustrative. A state diagram is another directed graph (like a KEGG pathway).</aside>
 </section>
 
 <!-- 4 · Long jobs -->
@@ -133,7 +133,7 @@ $ kill 4877      <span class="m"># ask process 4877 to stop</span></pre>
         <tr><td class="mono">644 rw-r--r--</td><td>data files: you edit, others read</td></tr>
         <tr><td class="mono">755 rwxr-xr-x</td><td>scripts and programs everyone may run</td></tr>
         <tr><td class="mono">700 rwx------</td><td>private: only you</td></tr>
-        <tr><td class="mono">444 r--r--r--</td><td>raw data: nobody can overwrite it (Lecture 2.5)</td></tr></table>
+        <tr><td class="mono">444 r--r--r--</td><td>raw data: nobody can overwrite it (see <i>Finding and downloading data</i>)</td></tr></table>
       <p><code>chmod 755 run.sh</code> or <code>chmod u+x run.sh</code></p>
     </div>
   </div>
@@ -230,7 +230,7 @@ echo "$1 has $((lines / 4)) reads"</pre>
     <tr><td><b>System package manager</b></td><td class="mono">sudo apt install samtools</td><td>common tools on your own Ubuntu machine; often an older version</td><td>yes</td></tr>
     <tr><td><b>conda / mamba + Bioconda</b></td><td class="mono">mamba install -c conda-forge -c bioconda samtools</td><td>most bioinformatics tools, any version, in separate <b>environments</b></td><td>no</td></tr>
     <tr><td><b>pip</b> (Python)</td><td class="mono">pip install biopython</td><td>Python libraries</td><td>no</td></tr>
-    <tr><td><b>R packages</b></td><td class="mono">install.packages("ggplot2")<br>BiocManager::install("Biostrings")</td><td>CRAN and Bioconductor (Lecture 3.5)</td><td>no</td></tr>
+    <tr><td><b>R packages</b></td><td class="mono">install.packages("ggplot2")<br>BiocManager::install("Biostrings")</td><td>CRAN and Bioconductor (see <i>Bioconductor packages</i>)</td><td>no</td></tr>
     <tr><td><b>From source</b></td><td class="mono">./configure &amp;&amp; make &amp;&amp; make install</td><td>the newest code, or a tool nobody packaged</td><td>usually no</td></tr>
     <tr><td><b>Containers</b></td><td class="mono">apptainer run docker://…/samtools:1.21</td><td>exactly reproducible software on any server</td><td>no (Apptainer)</td></tr>
   </table>
@@ -294,8 +294,8 @@ echo "$1 has $((lines / 4)) reads"</pre>
     <li>Install with conda/Bioconda (no root), apt, pip, R, source or containers; dependencies form a DAG; PATH decides which version runs.</li>
   </ul>
   <div class="cols small">
-    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.3_jobs_and_installation.ipynb" target="_blank">3.3_jobs_and_installation.ipynb</a><br>Install samtools and seqtk, write and run a script, a background job, timing with threads.</div>
-    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 4 (remote machines, tmux) and ch. 12 (pipelines and scripts).<br><b>Next:</b> Lecture 3.4, R for genomics.</div>
+    <div class="panel"><b>Notebook (Colab, shell):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit03/notebooks/3.3_jobs_and_installation.ipynb" target="_blank">jobs_and_installation.ipynb</a><br>Install samtools and seqtk, write and run a script, a background job, timing with threads.</div>
+    <div class="panel"><b>Reading:</b> Buffalo, <i>Bioinformatics Data Skills</i>, ch. 4 (remote machines, tmux) and ch. 12 (pipelines and scripts).<br><b>Related topic:</b> R for genomics.</div>
   </div>
 </section>
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2.2 Illumina Short Reads</title>
+<title>Illumina Short Reads</title>
 <link rel="stylesheet" href="../assets/vendor/reveal/reveal.min.css">
 <link rel="stylesheet" href="../assets/vendor/reveal/theme/white.min.css">
 <link rel="stylesheet" href="../assets/css/course.css">
@@ -20,7 +20,7 @@
 
 <!-- 1 · Title -->
 <section class="title-slide center">
-  <div class="course">UACB-604 · Computational Genomics · Lecture 2.2</div>
+  <div class="course">UACB-604 · Computational Genomics</div>
   <h1>Illumina: millions of<br>short reads at once</h1>
   <div class="dna-strip" id="title-dna"></div>
   <p class="muted small">Sequencing by synthesis · base calling · quality · paired ends</p>
@@ -131,7 +131,7 @@ HJJJJJJJJJJJJJJ########00?GHIJJJJJJJIJJJJJJJJJJJJJJJJJHHHFFFFFD</pre>
       <p>Each character's ASCII code − 33 = Phred Q. <span class="mono">J</span> = 74 → Q41; <span class="mono">#</span> = 35 → Q2.</p>
       <p>The 8 <b>N</b>s (no call) have Q2: the machine says “I don't know”.</p>
       <div class="stat-row"><div class="stat"><b id="fq-ee"></b><span>expected errors \(\sum 10^{-Q/10}\)</span></div><div class="stat"><b id="fq-mq"></b><span>mean Q</span></div></div>
-      <p class="tiny">Read 1 of run SRR1039508 (HiSeq 2000, human airway RNA-seq). More in Lecture 2.4.</p>
+      <p class="tiny">Read 1 of run SRR1039508 (HiSeq 2000, human airway RNA-seq). More in <i>File formats</i>.</p>
     </div>
   </div>
   <aside class="notes">4 min. Expected errors: the 8 Ns contribute 8 × 0.63 = 5.0 of the total. A typical filter discards reads with EE > 1.</aside>
@@ -200,8 +200,8 @@ HJJJJJJJJJJJJJJ########00?GHIJJJJJJJIJJJJJJJJJJJJJJJJJHHHFFFFFD</pre>
     <li>Paired ends: overlap \(2L - F\); pairs anchor repeats and reveal rearrangements.</li>
   </ul>
   <div class="cols" style="margin-top:0.6em">
-    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.2_illumina_fastq.ipynb" target="_blank">2.2_illumina_fastq.ipynb</a><br>Stream 20,000 real read pairs; plot quality along the read; expected errors; check pairs.</div>
-    <div class="panel small"><b>Reading:</b> Pevsner, ch. 9 · Buffalo, ch. 10<br><b>Next: Lecture 2.3</b>, long and linked reads.</div>
+    <div class="panel small"><b>Notebook (Colab, Python):</b> <a href="https://colab.research.google.com/github/mbsai/UACB604-Computational-Genomics/blob/main/unit02/notebooks/2.2_illumina_fastq.ipynb" target="_blank">illumina_fastq.ipynb</a><br>Stream 20,000 real read pairs; plot quality along the read; expected errors; check pairs.</div>
+    <div class="panel small"><b>Reading:</b> Pevsner, ch. 9 · Buffalo, ch. 10<br><b>Related topic:</b> long and linked reads.</div>
   </div>
 </section>
 
