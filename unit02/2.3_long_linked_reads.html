@@ -73,12 +73,12 @@
     <div class="widget">
       sequence: <input type="text" id="sq-in" class="mono" value="ACGTTGCAAAAAAAATGCCGTA">
       <svg id="sq-chart" viewBox="0 0 640 230" width="100%"></svg>
-      <p><button data-sq="ACGTTGCAAAAAAAATGCCGTA">with AAAAAAAA</button><button data-sq="ACGTTGCAAAATGCCGTA">with AAAA</button><button data-sq="GATTACAGATTACAGATTACA">random-ish</button></p>
+      <p><button data-sq="ACGTTGCAAAAAAAATGCCGTA">with AAAAAAAA</button><button data-sq="ACGTTGCAAAAAATGCCGTA">with AAAAAA</button><button data-sq="GATTACAGATTACAGATTACA">random-ish</button></p>
     </div>
     <div class="small">
       <p>A motor protein ratchets single-stranded DNA through a protein <b>pore</b> in a membrane. Ions flowing through the pore give a current that depends on the ~5–9 bases inside it at that moment (a <b>k-mer</b>).</p>
       <p>The raw current trace (the “squiggle”) is turned into bases by a <b>neural network</b> (basecallers such as Guppy and its successor Dorado).</p>
-      <p class="fragment"><b>Try the homopolymer:</b> eight A's give one long flat step, the same as four A's but longer. Counting bases means estimating time, and that's noisy. Homopolymer lengths are a classic nanopore error.</p>
+      <p class="fragment"><b>Try the homopolymer:</b> eight A's give one long flat step, the same as six A's but longer. Counting bases means estimating time, and that's noisy. Homopolymer lengths are a classic nanopore error.</p>
     </div>
   </div>
   <aside class="notes">6 min. This simulator gives each 5-mer a made-up current level; real tables are learned from data. Reads can be very long: >100 kb is routine, records exceed a megabase. Portable (MinION, USB-powered).</aside>
