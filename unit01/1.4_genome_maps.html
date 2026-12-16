@@ -44,7 +44,7 @@
       <p>Like a city map with distances in km vs in minutes of travel: related, but not proportional.</p>
     </div>
   </div>
-  <aside class="notes">3 min. Vote first. Answer ~68% (computed at the end of the Haldane slide). Most students guess ~50% or ~99%.</aside>
+  <aside class="notes">3 min. Vote first. Answer ~68% (computed at the end of the Haldane slide). Most students guess ~50% or ~99%. The 68% counts an even number of crossovers (0, 2, 4…); no crossover at all is e^-0.5 = 61%.</aside>
 </section>
 
 <!-- 3 · Recombination fraction -->
@@ -112,7 +112,7 @@
           <li>Large \(d\): \(e^{-2d}\to 0\), so \(r \to \tfrac12\). Far genes look unlinked.</li>
         </ul>
       </div>
-      <div class="callout q small fragment"><b>Warm-up answer:</b> 50 Mb ≈ 50 cM = 0.5 M in humans (about 1 cM per Mb). \(r = \tfrac12(1-e^{-1}) = 0.316\), so the two genes stay together in ~68% of children.</div>
+      <div class="callout q small fragment"><b>Warm-up answer:</b> 50 Mb ≈ 50 cM = 0.5 M in humans (about 1 cM per Mb). \(r = \tfrac12(1-e^{-1}) = 0.316\), so ~68% of children get both genes from the same grandparent. (No crossover at all: \(e^{-0.5} \approx 61\%\).)</div>
     </div>
   </div>
   <aside class="notes">5 min. Write on board: sinh d = (e^d − e^−d)/2 = Σ odd d^k/k!. Multiply by e^−d: (1 − e^−2d)/2.</aside>
@@ -261,8 +261,8 @@ $('title-dna').innerHTML = CG.colorSeq(CG.randomSeq(70));
 function haldane(d) { return 0.5 * (1 - Math.exp(-2 * d)); }          // d in Morgans
 function poisson(l) { var L = Math.exp(-l), k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L); return k - 1; }
 
-CG.mcq($('hook-q'), { id: 'hook-50mb', q: 'Vote: what is the chance a child inherits both genes from the same grandparent (no crossover separates them)?',
-  options: ['~99%', '~68%', '~50%', '~1%'], answer: 1, explain: 'About 68%. We derive this in a few slides.' });
+CG.mcq($('hook-q'), { id: 'hook-50mb', q: 'Vote: what is the chance a child inherits both genes from the same grandparent?',
+  options: ['~99%', '~68%', '~50%', '~1%'], answer: 1, explain: 'About 68%. That includes cases where two crossovers cancel out. We derive it in a few slides.' });
 CG.mcq($('r-q'), { id: 'r-calc', q: 'What is r for genes A and B?',
   options: ['0.085', '0.17', '0.34', '0.83'], answer: 1, explain: '(85 + 85) / 1000 = 0.17.' });
 
