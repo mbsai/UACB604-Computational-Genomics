@@ -77,7 +77,7 @@ with sync_playwright() as p:
 
     # teacher presents lecture 3.1
     with T.expect_navigation():
-        T.click("#lectures .lect:has-text('3.1') a")
+        T.click("#lectures .lect:has-text('3.1') a.btn")
     T.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
     for s in S:
         s.wait_for_url('**/unit03/3.1_command_line_basics.html**', timeout=30000)
@@ -182,7 +182,7 @@ with sync_playwright() as p:
     M.wait_for_function("document.getElementById('classinfo').textContent.includes('Your class is running')", timeout=20000)
     check('she starts her own class', True)
     with M.expect_navigation():
-        M.click("#lectures .lect:has-text('3.1') a")
+        M.click("#lectures .lect:has-text('3.1') a.btn")
     M.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
     for s_ in S[1:]:
         s_.wait_for_url('**/unit03/3.1_command_line_basics.html**', timeout=30000)
@@ -225,6 +225,14 @@ with sync_playwright() as p:
     own = M.locator('#lectures details').first
     check('her slides are in her own folder, listed first and open', 'Meera' in own.inner_text() and 'Assembly with Flye' in own.inner_text() and own.get_attribute('open') is not None, own.inner_text())
     check('she can present, replace and delete her slides', own.locator('[data-rep]').count() == 1 and own.locator('[data-del]').count() == 1 and own.locator('a.btn').count() == 1)
+    import fitz
+    with M.expect_download(timeout=30000) as dl: own.locator('[data-pdf]').click()
+    got = fitz.open(dl.value.path())
+    check('she downloads her own slides as PDF before students can see them', len(got) == 3 and dl.value.suggested_filename == '6.2 Assembly with Flye.pdf', (len(got), dl.value.suggested_filename))
+    if M.locator("#lectures details[data-folder='course']").get_attribute('open') is None: M.click("#lectures details[data-folder='course'] summary")
+    links = M.locator("#lectures details[data-folder='course'] a.dl")
+    with M.expect_download(timeout=30000) as dl: links.first.click()
+    check('a teacher downloads a course lecture as PDF', links.count() == 15 and dl.value.suggested_filename.startswith('1.1_') and len(fitz.open(dl.value.path())) > 5, (links.count(), dl.value.suggested_filename))
     M.check('#visible [data-key^="d-"]'); time.sleep(1.5)
     units, rows = home()
     check('switched on, her slides show under unit 6 on the home page', units == {6: 1} and 'Assembly with Flye' in H.inner_text('#unit-6'), units)
@@ -245,7 +253,7 @@ with sync_playwright() as p:
     px = fitz.open(dl.value.path())[0].get_pixmap().pixel(5, 5)
     left_old = M.evaluate("id => firebase.database().ref('deckSlides/' + id + '/0').get().then(s => s.exists())", before)
     check('replacing: still one visible lecture, new pages, old images gone', units == {6: 1} and px[0] > 180 and px[1] < 70 and not left_old and M.locator('#lectures [data-del]').count() == 1, (units, px, left_old))
-    M.click("#lectures .lect:has-text('Assembly with Flye') a")
+    M.click("#lectures .lect:has-text('Assembly with Flye') a.btn")
     M.wait_for_function('window.Reveal && Reveal.isReady() && document.querySelectorAll(".img-slide img").length >= 1', timeout=30000)
     S[1].wait_for_function("location.pathname.includes('slides/view.html')", timeout=20000)
     S[1].wait_for_function('window.Reveal && Reveal.isReady() && document.querySelectorAll(".img-slide img").length >= 1', timeout=30000)
@@ -256,6 +264,10 @@ with sync_playwright() as p:
     T.goto(SITE + 'classroom/teacher.html?' + Q); T.wait_for_selector("#lectures details:has-text('Meera')", state='attached', timeout=20000)
     check('the admin has switches only for the course lectures', T.locator('#visible [data-key]').count() == 15, T.locator('#visible [data-key]').count())
     her = T.locator("#lectures details:has(summary:has-text('Meera'))")
+    her.locator('summary').click()
+    with T.expect_download(timeout=30000) as dl: her.locator('[data-pdf]').click()
+    check('another teacher (here the admin) downloads her slides', len(fitz.open(dl.value.path())) == 3, dl.value.suggested_filename)
+    her.locator('summary').click()
     check('the admin sees her folder, closed; can delete but not replace', her.count() == 1 and her.get_attribute('open') is None and her.locator('[data-del]').count() == 1 and her.locator('[data-rep]').count() == 0)
     M.goto(SITE + 'classroom/teacher.html?as=meera&' + Q); M.wait_for_selector('#lectures [data-del]', timeout=20000)
     M.click('#lectures [data-del]'); M.wait_for_function("!document.querySelector('#lectures [data-del]')", timeout=20000)
@@ -275,7 +287,7 @@ with sync_playwright() as p:
     # --- the admin forgets to end a class; another teacher ends it from her own page
     T.goto(SITE + 'classroom/teacher.html?' + Q); T.wait_for_selector('#lectures .lect', state='attached', timeout=20000); time.sleep(1)
     T.click('#newsession'); T.wait_for_function("document.getElementById('classinfo').textContent.includes('Your class is running')", timeout=20000)
-    T.click("#lectures .lect:has-text('1.1') a"); T.wait_for_function("(document.getElementById('live-chip')||{textContent:''}).textContent.includes('joined')", timeout=30000)
+    T.click("#lectures .lect:has-text('1.1') a.btn"); T.wait_for_function("(document.getElementById('live-chip')||{textContent:''}).textContent.includes('joined')", timeout=30000)
     M.wait_for_function("document.getElementById('classinfo').textContent.includes('belongs to Teacher')", timeout=20000)
     check('her open page shows the new class without reloading, with an End button', M.inner_text('#endclass') == "End Teacher's class", M.inner_text('#endclass'))
     M.click('#endclass'); M.wait_for_function("document.getElementById('classinfo').textContent.includes('No class is running')", timeout=20000)

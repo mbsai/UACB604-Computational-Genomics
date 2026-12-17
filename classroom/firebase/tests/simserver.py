@@ -32,6 +32,8 @@ with sync_playwright() as p:
     check('wrong key is refused', 'Wrong or missing teacher key' in bad.inner_text('#err'), bad.inner_text('#err'))
     T.wait_for_selector('#lectures .lect', timeout=10000)
     n_lect = T.locator('#lectures .lect').count()
+    with T.expect_download(timeout=30000) as dl: T.click("#lectures .lect:has-text('3.1') a.dl")
+    check('a teacher downloads a lecture as PDF from the laptop server', open(dl.value.path(), 'rb').read(5) == b'%PDF-' and dl.value.suggested_filename.startswith('3.1_'), dl.value.suggested_filename)
     check('lecture list read from the home page (15 lectures)', n_lect == 15, n_lect)
     check('join address shown', ':8612' in T.inner_text('#url'), T.inner_text('#url'))
 
@@ -48,7 +50,7 @@ with sync_playwright() as p:
 
     # teacher presents lecture 3.1
     with T.expect_navigation():
-        T.click("#lectures .lect:has-text('3.1') a")
+        T.click("#lectures .lect:has-text('3.1') a.btn")
     T.wait_for_function('window.Reveal && Reveal.isReady()', timeout=30000)
     for s in S:
         s.wait_for_url('**/unit03/3.1_command_line_basics.html**', timeout=30000)

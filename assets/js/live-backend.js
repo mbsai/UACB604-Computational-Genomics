@@ -324,6 +324,11 @@
           return (wasVisible ? self.setVisible('d-' + nid, true) : Promise.resolve()).then(function () { return self.deleteDeck(id); }).then(function () { return nid; });
         });
       },
+      deckImages: function (id, n) {   // all slides of an uploaded deck, in order
+        return db.ref('deckSlides/' + id).get().then(function (s) {
+          var m = s.val() || {}, out = []; for (var i = 0; i < n; i++) out.push(m[i]); return out;
+        });
+      },
       deleteDeck: function (id) {
         return db.ref('visible/d-' + id).remove().catch(function () {})
           .then(function () { return db.ref('deckSlides/' + id).remove(); })

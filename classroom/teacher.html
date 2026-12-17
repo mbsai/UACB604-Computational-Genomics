@@ -32,9 +32,13 @@
   .folder .cnt { margin-left: auto; font-size: 13px; }
   .folder .lect { border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0; background: none; flex-wrap: wrap; }
   .folder .empty { margin: 0; padding: 0 16px 16px; }
-  .acts { display: flex; gap: 8px; margin-left: auto; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+  .acts .dl { display: inline-flex; gap: 6px; align-items: center; height: 36px; padding: 0 8px; font-size: 14px; text-decoration: none; color: var(--ink2); white-space: nowrap; }
+  .acts .dl:hover { color: var(--accent-ink); }
+  .acts .dl[aria-busy] { opacity: .6; pointer-events: none; }
   .acts button { margin: 0; height: 36px; padding: 0 12px; font-size: 14px; }
   section > h2:first-child { margin-top: 0; }
+  #datafile { overflow-wrap: anywhere; }
   #count { font-variant-numeric: tabular-nums; }
   select { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); }
   .seqstrip { margin: 8px 0 24px; }
@@ -131,6 +135,7 @@
 <script src="../assets/js/syllabus.js"></script>
 <script src="../assets/js/genome-art.js"></script>
 <script src="../assets/js/live-backend.js"></script>
+<script src="../assets/js/deck-pdf.js"></script>
 <script>
 (function () {   // away-bubble switch, read by the lecture slides in this browser
   var b = document.getElementById('bubbles');
@@ -169,6 +174,20 @@
     drawLectures(); drawVisible();
   }
   function vkey(l) { return l.deck ? 'd-' + l.deck : l.n.replace('.', ','); }
+  // PDF for the teacher, whether or not students can see the lecture: a ready file for course lectures, built here for uploaded slides
+  function pdfLink(l) {
+    return '<a class="dl" title="Download these slides as PDF" ' + (l.deck ? 'href="#" data-pdf="' + l.deck + '"' : 'href="' + B.url('downloads/' + l.path.split('/').pop().replace('.html', '.pdf')) + '" download') +
+      '><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>PDF</a>';
+  }
+  function savePdf(e) {
+    e.preventDefault();
+    var a = e.currentTarget, id = a.dataset.pdf, d = decks[id]; if (!d || a.hasAttribute('aria-busy')) return;
+    a.setAttribute('aria-busy', 'true'); $('err').textContent = ''; $('folmsg').textContent = 'Preparing the PDF of “' + d.title + '”…';
+    B.deckImages(id, d.n).then(function (imgs) {
+      DeckPdf.save((d.num ? d.num + ' ' : '') + d.title + '.pdf', imgs); $('folmsg').textContent = 'Downloaded “' + d.title + '”';
+    }).catch(function (x) { $('folmsg').textContent = ''; $('err').textContent = 'Download failed: ' + (x.message || x); })
+      .then(function () { a.removeAttribute('aria-busy'); });
+  }
   // one folder per teacher (the interactive course lectures have their own); own folder first
   var folderOpen = {};
   function drawLectures() {
@@ -189,7 +208,7 @@
         esc(f.name) + '</b>' + (f.note ? '<span class="muted small">' + f.note + '</span>' : '') + '<span class="n cnt">' + f.items.length + '</span></summary>' +
         (f.items.map(function (l) {
           var own = l.deck && l.owner === uid;
-          return '<div class="lect"><span><span class="n">' + esc(l.n || '·') + '</span>' + esc(l.title) + (l.deck ? '<span class="tag">' + l.slides + ' slides</span>' : '') + '</span><span class="acts">' +
+          return '<div class="lect"><span><span class="n">' + esc(l.n || '·') + '</span>' + esc(l.title) + (l.deck ? '<span class="tag">' + l.slides + ' slides</span>' : '') + '</span><span class="acts">' + pdfLink(l) +
             (own ? '<button class="ghost" data-rep="' + l.deck + '">Replace</button>' : '') +
             (l.deck && (own || admin) ? '<button class="ghost" data-del="' + l.deck + '">Delete</button>' : '') +
             '<a class="btn ghost' + (mine || !cloud ? '' : ' off') + '" href="' + B.url(l.path, B.teacherQuery()) + '">Present</a></span></div>';
@@ -201,6 +220,7 @@
     $('lectures').querySelectorAll('a.off').forEach(function (a) {
       a.onclick = function (e) { e.preventDefault(); alert('Start your class first (button at the top), then present.'); };
     });
+    $('lectures').querySelectorAll('[data-pdf]').forEach(function (a) { a.onclick = savePdf; });
     $('lectures').querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () {
         var d = decks[b.dataset.del];
